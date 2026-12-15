@@ -1,0 +1,290 @@
+import { useEffect, useState, FormEvent } from 'react';
+import api from '../api/client';
+
+interface Categoria {
+  id: number;
+  nombre: string;
+  descripcion: string;
+  activa: boolean;
+}
+
+interface Producto {
+  id: number;
+  tipo: 'producto' | 'servicio';
+  nombre: string;
+  descripcion: string;
+  precio: string;
+  activo: boolean;
+  categoria: number | null;
+  categoria_nombre?: string;
+}
+
+export default function CatalogoPage() {
+  const [productos, setProductos] = useState<Producto[]>([]);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [mostrarFormProducto, setMostrarFormProducto] = useState(false);
+  const [mostrarFormCategoria, setMostrarFormCategoria] = useState(false);
+
+  const [formProducto, setFormProducto] = useState({
+    tipo: 'producto',
+    nombre: '',
+    descripcion: '',
+    precio: '0',
+    categoria: '',
+  });
+
+  const [formCategoria, setFormCategoria] = useState({
+    nombre: '',
+    descripcion: '',
+  });
+
+  const cargar = async () => {
+    setLoading(true);
+    try {
+      const [rp, rc] = await Promise.all([
+        api.get<Producto[]>('/catalog/productos/'),
+        api.get<Categoria[]>('/catalog/categorias/'),
+      ]);
+      setProductos(rp.data);
+      setCategorias(rc.data);
+    } catch (err) {
+      console.error('Error cargando catálogo:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    cargar();
+  }, []);
+
+  const crearCategoria = async (e: FormEvent) => {
+    e.preventDefault();
+    await api.post('/catalog/categorias/', {
+      nombre: formCategoria.nombre,
+      descripcion: formCategoria.descripcion,
+      activa: true,
+    });
+    setFormCategoria({ nombre: '', descripcion: '' });
+    setMostrarFormCategoria(false);
+    cargar();
+  };
+
+  const eliminarCategoria = async (id: number) => {
+    if (!confirm('¿Eliminar esta categoría?')) return;
+    await api.delete(`/catalog/categorias/${id}/`);
+    cargar();
+  };
+
+  const crearProducto = async (e: FormEvent) => {
+    e.preventDefault();
+    await api.post('/catalog/productos/', {
+      tipo: formProducto.tipo,
+      nombre: formProducto.nombre,
+      descripcion: formProducto.descripcion,
+      precio: formProducto.precio || '0',
+      categoria: formProducto.categoria ? Number(formProducto.categoria) : null,
+      activo: true,
+    });
+    setFormProducto({
+      tipo: 'producto',
+      nombre: '',
+      descripcion: '',
+      precio: '0',
+      categoria: '',
+    });
+    setMostrarFormProducto(false);
+    cargar();
+  };
+
+  const eliminarProducto = async (id: number) => {
+    if (!confirm('¿Eliminar este ítem del catálogo?')) return;
+    await api.delete(`/catalog/productos/${id}/`);
+    cargar();
+  };
+
+  return (
+    <div>
+      <div className="page-header">
+        <h2>Catálogo de Productos y Servicios</h2>
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <button
+            className="btn-secondary"
+            onClick={() => setMostrarFormCategoria(!mostrarFormCategoria)}
+          >
+            {mostrarFormCategoria ? 'Cancelar categoría' : '+ Nueva Categoría'}
+          </button>
+          <button onClick={() => setMostrarFormProducto(!mostrarFormProducto)}>
+            {mostrarFormProducto ? 'Cancelar ítem' : '+ Nuevo Ítem'}
+          </button>
+        </div>
+      </div>
+
+      {/* Formulario de Categoría */}
+      {mostrarFormCategoria && (
+        <form className="card-form" onSubmit={crearCategoria}>
+          <input
+            placeholder="Nombre de categoría *"
+            required
+            value={formCategoria.nombre}
+            onChange={(e) =>
+              setFormCategoria({ ...formCategoria, nombre: e.target.value })
+            }
+          />
+          <input
+            placeholder="Descripción"
+            value={formCategoria.descripcion}
+            onChange={(e) =>
+              setFormCategoria({ ...formCategoria, descripcion: e.target.value })
+            }
+          />
+          <button type="submit">Guardar Categoría</button>
+        </form>
+      )}
+
+      {/* Formulario de Producto/Servicio */}
+      {mostrarFormProducto && (
+        <form className="card-form" onSubmit={crearProducto}>
+          <select
+            value={formProducto.tipo}
+            onChange={(e) =>
+              setFormProducto({ ...formProducto, tipo: e.target.value })
+            }
+          >
+            <option value="producto">Producto</option>
+            <option value="servicio">Servicio</option>
+          </select>
+          <input
+            placeholder="Nombre *"
+            required
+            value={formProducto.nombre}
+            onChange={(e) =>
+              setFormProducto({ ...formProducto, nombre: e.target.value })
+            }
+          />
+          <input
+            placeholder="Descripción"
+            value={formProducto.descripcion}
+            onChange={(e) =>
+              setFormProducto({ ...formProducto, descripcion: e.target.value })
+            }
+          />
+          <input
+            placeholder="Precio (S/)"
+            type="number"
+            step="0.01"
+            value={formProducto.precio}
+            onChange={(e) =>
+              setFormProducto({ ...formProducto, precio: e.target.value })
+            }
+          />
+          <select
+            value={formProducto.categoria}
+            onChange={(e) =>
+              setFormProducto({ ...formProducto, categoria: e.target.value })
+            }
+          >
+            <option value="">Sin categoría</option>
+            {categorias.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nombre}
+              </option>
+            ))}
+          </select>
+          <button type="submit">Guardar Ítem</button>
+        </form>
+      )}
+
+      {/* Listado de Categorías */}
+      <div style={{ marginBottom: '1.5rem' }}>
+        <h4 style={{ marginBottom: '0.5rem', color: '#475569' }}>
+          Categorías ({categorias.length})
+        </h4>
+        {categorias.length === 0 ? (
+          <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
+            No hay categorías creadas en esta empresa.
+          </p>
+        ) : (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            {categorias.map((c) => (
+              <span
+                key={c.id}
+                style={{
+                  background: '#e2e8f0',
+                  padding: '0.35rem 0.7rem',
+                  borderRadius: '6px',
+                  fontSize: '0.85rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                }}
+              >
+                <strong>{c.nombre}</strong>
+                <button
+                  onClick={() => eliminarCategoria(c.id)}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#dc2626',
+                    cursor: 'pointer',
+                    fontWeight: 'bold',
+                  }}
+                  title="Eliminar categoría"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Tabla de Productos */}
+      {loading ? (
+        <p>Cargando catálogo...</p>
+      ) : productos.length === 0 ? (
+        <p>No hay productos ni servicios en esta empresa.</p>
+      ) : (
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Tipo</th>
+              <th>Nombre</th>
+              <th>Categoría</th>
+              <th>Precio</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {productos.map((p) => (
+              <tr key={p.id}>
+                <td>{p.tipo}</td>
+                <td>
+                  <strong>{p.nombre}</strong>
+                  {p.descripcion && (
+                    <>
+                      <br />
+                      <small>{p.descripcion}</small>
+                    </>
+                  )}
+                </td>
+                <td>{p.categoria_nombre || '-'}</td>
+                <td>S/ {Number(p.precio).toFixed(2)}</td>
+                <td>
+                  <button
+                    className="btn-danger"
+                    onClick={() => eliminarProducto(p.id)}
+                  >
+                    Eliminar
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}

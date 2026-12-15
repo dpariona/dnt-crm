@@ -16,23 +16,43 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(() => {
-    const raw = localStorage.getItem('usuario');
-    return raw ? JSON.parse(raw) : null;
+    try {
+      const raw = localStorage.getItem('usuario');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
   });
 
   const [empresaActiva, setEmpresaActiva] = useState<EmpresaMembresia | null>(() => {
-    const raw = localStorage.getItem('empresa_activa');
-    return raw ? JSON.parse(raw) : null;
+    try {
+      const raw = localStorage.getItem('empresa_activa');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
   });
 
-  const [empresasDisponibles, setEmpresasDisponibles] = useState<EmpresaMembresia[]>([]);
+  const [empresasDisponibles, setEmpresasDisponibles] = useState<EmpresaMembresia[]>(() => {
+    try {
+      const raw = localStorage.getItem('empresas_disponibles');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const login = async (username: string, password: string) => {
     const { data } = await api.post<LoginResponse>('/auth/login/', { username, password });
+
     localStorage.setItem('access_token', data.access);
     localStorage.setItem('refresh_token', data.refresh);
     localStorage.setItem('usuario', JSON.stringify(data.usuario));
+    localStorage.setItem('empresas_disponibles', JSON.stringify(data.empresas));
+    localStorage.removeItem('empresa_activa');
+
     setUsuario(data.usuario);
+    setEmpresaActiva(null);
     setEmpresasDisponibles(data.empresas);
     return data.empresas;
   };
@@ -41,9 +61,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = await api.post<SwitchEmpresaResponse>('/auth/switch-empresa/', {
       empresa_id: empresaId,
     });
+
     localStorage.setItem('access_token', data.access);
     localStorage.setItem('refresh_token', data.refresh);
     localStorage.setItem('empresa_activa', JSON.stringify(empresaObj));
+
     setEmpresaActiva(empresaObj);
   };
 

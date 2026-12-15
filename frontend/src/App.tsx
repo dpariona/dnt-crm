@@ -4,7 +4,7 @@ import LoginPage from './pages/LoginPage';
 import SelectEmpresaPage from './pages/SelectEmpresaPage';
 import ClientesPage from './pages/ClientesPage';
 import ProspectosPage from './pages/ProspectosPage';
-
+import CatalogoPage from './pages/CatalogoPage';
 
 function PrivateLayout({ children }: { children: React.ReactNode }) {
   const { usuario, empresaActiva, logout } = useAuth();
@@ -16,6 +16,7 @@ function PrivateLayout({ children }: { children: React.ReactNode }) {
         <nav>
           <Link to="/dashboard">Clientes</Link>
           <Link to="/prospectos">Prospectos (Embudo)</Link>
+          <Link to="/catalogo">Catálogo</Link>
         </nav>
         <div className="user-box">
           <span>{usuario?.nombre || usuario?.username}</span>
@@ -46,13 +47,22 @@ export default function App() {
                 <PrivateLayout><ClientesPage /></PrivateLayout>
               </ProtectedRoute>
             }
+          />
+          <Route
             path="/prospectos"
             element={
               <ProtectedRoute>
                 <PrivateLayout><ProspectosPage /></PrivateLayout>
               </ProtectedRoute>
             }
-
+          />
+          <Route
+            path="/catalogo"
+            element={
+              <ProtectedRoute>
+                <PrivateLayout><CatalogoPage /></PrivateLayout>
+              </ProtectedRoute>
+            }
           />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>

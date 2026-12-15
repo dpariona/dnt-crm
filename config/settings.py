@@ -50,7 +50,8 @@ INSTALLED_APPS = [
     "django_scopes",
     "apps.tenancy.apps.TenancyConfig",
     "apps.accounts.apps.AccountsConfig",
-    "apps.crm.apps.CrmConfig",  # <--- AÑADIR
+    "apps.crm.apps.CrmConfig",
+    "apps.catalog.apps.CatalogConfig",
 ]
 
 REST_FRAMEWORK = {
