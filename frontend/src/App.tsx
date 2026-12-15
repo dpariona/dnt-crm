@@ -5,6 +5,8 @@ import SelectEmpresaPage from './pages/SelectEmpresaPage';
 import ClientesPage from './pages/ClientesPage';
 import ProspectosPage from './pages/ProspectosPage';
 import CatalogoPage from './pages/CatalogoPage';
+import LandingPage from './pages/LandingPage';
+
 
 function PrivateLayout({ children }: { children: React.ReactNode }) {
   const { usuario, empresaActiva, logout } = useAuth();
@@ -65,6 +67,9 @@ export default function App() {
             }
           />
           <Route path="*" element={<Navigate to="/login" replace />} />
+       
+         <Route path="/l/:slug" element={<LandingPage />} />
+
         </Routes>
       </BrowserRouter>
     </AuthProvider>

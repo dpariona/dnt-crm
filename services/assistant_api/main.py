@@ -163,3 +163,31 @@ def chat(req: ChatRequest):
         confianza=round(mejor_score, 2),
         derivar_humano=derivar,
     )
+
+@app.get("/assistant/landing/{empresa_slug}")
+def landing_info(empresa_slug: str):
+    empresa = Empresa.objects.filter(
+        slug=empresa_slug, estado__in=["activa", "prueba"]
+    ).first()
+    if not empresa:
+        raise HTTPException(status_code=404, detail="Empresa no encontrada")
+
+    set_current_empresa_id(empresa.id)
+    productos = Producto.objects.filter(activo=True).select_related("categoria").order_by("nombre")
+
+    data_productos = [
+        {
+            "id": p.id,
+            "tipo": p.tipo,
+            "nombre": p.nombre,
+            "descripcion": p.descripcion,
+            "precio": str(p.precio),
+            "categoria": p.categoria.nombre if p.categoria else None,
+        }
+        for p in productos
+    ]
+
+    return {
+        "empresa": {"nombre": empresa.nombre, "slug": empresa.slug},
+        "productos": data_productos,
+    }

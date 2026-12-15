@@ -123,3 +123,52 @@ body { font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; c
   padding: .2rem .5rem;
   font-size: .8rem;
 }
+
+
+/* Landing pública */
+.landing-wrapper { min-height: 100vh; background: #f8fafc; padding: 2rem; }
+.landing-header { text-align: center; margin-bottom: 2rem; }
+.landing-header h1 { color: #0f172a; margin-bottom: .25rem; }
+.landing-header p { color: #64748b; }
+.landing-grid {
+  max-width: 1000px; margin: 0 auto; display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;
+}
+.landing-card {
+  background: white; padding: 1.25rem; border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: .4rem;
+}
+.landing-tag {
+  font-size: .75rem; background: #e0f2fe; color: #0369a1;
+  padding: .15rem .5rem; border-radius: 4px; align-self: flex-start;
+}
+.landing-price { color: #16a34a; font-size: 1.1rem; margin-top: .5rem; }
+
+/* Chat Widget */
+.chat-fab {
+  position: fixed; bottom: 24px; right: 24px; background: #2563eb; color: white;
+  border: none; padding: .85rem 1.25rem; border-radius: 999px; cursor: pointer;
+  font-weight: 600; box-shadow: 0 6px 20px rgba(37,99,235,.4);
+}
+.chat-window {
+  position: fixed; bottom: 24px; right: 24px; width: 340px; height: 480px;
+  background: white; border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.25);
+  display: flex; flex-direction: column; overflow: hidden; z-index: 9999;
+}
+.chat-header {
+  background: #0f172a; color: white; padding: .85rem 1rem;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.chat-header small { display: block; color: #7dd3fc; font-size: .75rem; }
+.chat-close { background: transparent; border: none; color: white; font-size: 1.4rem; cursor: pointer; }
+.chat-messages { flex: 1; padding: 1rem; overflow-y: auto; display: flex; flex-direction: column; gap: .6rem; }
+.chat-bubble {
+  max-width: 85%; padding: .6rem .85rem; border-radius: 12px; font-size: .88rem; line-height: 1.35;
+}
+.chat-bubble.usuario { align-self: flex-end; background: #2563eb; color: white; border-bottom-right-radius: 2px; }
+.chat-bubble.bot { align-self: flex-start; background: #e2e8f0; color: #1e293b; border-bottom-left-radius: 2px; }
+.chat-input-row { display: flex; border-top: 1px solid #e2e8f0; padding: .5rem; gap: .4rem; }
+.chat-input-row input { flex: 1; border: 1px solid #cbd5e1; border-radius: 6px; padding: .5rem; }
+.chat-input-row button {
+  background: #2563eb; color: white; border: none; border-radius: 6px; padding: 0 .9rem; cursor: pointer;
+}
