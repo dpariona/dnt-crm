@@ -52,6 +52,8 @@ INSTALLED_APPS = [
     "apps.accounts.apps.AccountsConfig",
     "apps.crm.apps.CrmConfig",
     "apps.catalog.apps.CatalogConfig",
+    "apps.assistant.apps.AssistantConfig",
+
 ]
 
 REST_FRAMEWORK = {
