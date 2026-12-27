@@ -11,6 +11,15 @@ interface Intencion {
   activa: boolean;
 }
 
+interface Faq {
+  id: number;
+  pregunta: string;
+  palabras_clave: string;
+  respuesta: string;
+  prioridad: number;
+  activa: boolean;
+}
+
 interface Mensaje {
   id: number;
   remitente: 'usuario' | 'bot';
@@ -29,14 +38,31 @@ interface Conversacion {
   created_at: string;
 }
 
-export default function AsistentePage() {
-  const [tab, setTab] = useState<'intenciones' | 'conversaciones'>('intenciones');
-  const [intenciones, setIntenciones] = useState<Intencion[]>([]);
-  const [conversaciones, setConversaciones] = useState<Conversacion[]>([]);
-  const [mostrarForm, setMostrarForm] = useState(false);
-  const [editandoId, setEditandoId] = useState<number | null>(null);
+interface Tarea {
+  id: number;
+  tipo: 'derivacion' | 'cita' | 'seguimiento';
+  titulo: string;
+  descripcion: string;
+  estado: 'pendiente' | 'atendida';
+  conversacion: number | null;
+  conversacion_sesion?: string;
+  created_at: string;
+}
 
-  const [form, setForm] = useState({
+type Tab = 'intenciones' | 'faq' | 'conversaciones' | 'tareas';
+
+export default function AsistentePage() {
+  const [tab, setTab] = useState<Tab>('intenciones');
+
+  const [intenciones, setIntenciones] = useState<Intencion[]>([]);
+  const [faqs, setFaqs] = useState<Faq[]>([]);
+  const [conversaciones, setConversaciones] = useState<Conversacion[]>([]);
+  const [tareas, setTareas] = useState<Tarea[]>([]);
+
+  // Formularios
+  const [mostrarFormInt, setMostrarFormInt] = useState(false);
+  const [editandoIntId, setEditandoIntId] = useState<number | null>(null);
+  const [formInt, setFormInt] = useState({
     nombre: '',
     palabras_clave: '',
     respuesta: '',
@@ -45,21 +71,36 @@ export default function AsistentePage() {
     activa: true,
   });
 
+  const [mostrarFormFaq, setMostrarFormFaq] = useState(false);
+  const [editandoFaqId, setEditandoFaqId] = useState<number | null>(null);
+  const [formFaq, setFormFaq] = useState({
+    pregunta: '',
+    palabras_clave: '',
+    respuesta: '',
+    prioridad: 10,
+    activa: true,
+  });
+
   const cargar = async () => {
-    const [ri, rc] = await Promise.all([
+    const [ri, rf, rc, rt] = await Promise.all([
       api.get<Intencion[]>('/assistant/intenciones/'),
+      api.get<Faq[]>('/assistant/faq/'),
       api.get<Conversacion[]>('/assistant/conversaciones/'),
+      api.get<Tarea[]>('/assistant/tareas/'),
     ]);
     setIntenciones(ri.data);
+    setFaqs(rf.data);
     setConversaciones(rc.data);
+    setTareas(rt.data);
   };
 
   useEffect(() => {
     cargar();
   }, []);
 
-  const limpiarForm = () => {
-    setForm({
+  // ── Intenciones ────────────────────────────────────────
+  const limpiarFormInt = () => {
+    setFormInt({
       nombre: '',
       palabras_clave: '',
       respuesta: '',
@@ -67,27 +108,24 @@ export default function AsistentePage() {
       prioridad: 10,
       activa: true,
     });
-    setEditandoId(null);
-    setMostrarForm(false);
+    setEditandoIntId(null);
+    setMostrarFormInt(false);
   };
 
-  const guardar = async (e: FormEvent) => {
+  const guardarInt = async (e: FormEvent) => {
     e.preventDefault();
-    const payload = {
-      ...form,
-      prioridad: Number(form.prioridad),
-    };
-    if (editandoId) {
-      await api.put(`/assistant/intenciones/${editandoId}/`, payload);
+    const payload = { ...formInt, prioridad: Number(formInt.prioridad) };
+    if (editandoIntId) {
+      await api.put(`/assistant/intenciones/${editandoIntId}/`, payload);
     } else {
       await api.post('/assistant/intenciones/', payload);
     }
-    limpiarForm();
+    limpiarFormInt();
     cargar();
   };
 
-  const editar = (i: Intencion) => {
-    setForm({
+  const editarInt = (i: Intencion) => {
+    setFormInt({
       nombre: i.nombre,
       palabras_clave: i.palabras_clave,
       respuesta: i.respuesta,
@@ -95,13 +133,62 @@ export default function AsistentePage() {
       prioridad: i.prioridad,
       activa: i.activa,
     });
-    setEditandoId(i.id);
-    setMostrarForm(true);
+    setEditandoIntId(i.id);
+    setMostrarFormInt(true);
   };
 
-  const eliminar = async (id: number) => {
+  const eliminarInt = async (id: number) => {
     if (!confirm('¿Eliminar esta intención?')) return;
     await api.delete(`/assistant/intenciones/${id}/`);
+    cargar();
+  };
+
+  // ── FAQ ────────────────────────────────────────────────
+  const limpiarFormFaq = () => {
+    setFormFaq({
+      pregunta: '',
+      palabras_clave: '',
+      respuesta: '',
+      prioridad: 10,
+      activa: true,
+    });
+    setEditandoFaqId(null);
+    setMostrarFormFaq(false);
+  };
+
+  const guardarFaq = async (e: FormEvent) => {
+    e.preventDefault();
+    const payload = { ...formFaq, prioridad: Number(formFaq.prioridad) };
+    if (editandoFaqId) {
+      await api.put(`/assistant/faq/${editandoFaqId}/`, payload);
+    } else {
+      await api.post('/assistant/faq/', payload);
+    }
+    limpiarFormFaq();
+    cargar();
+  };
+
+  const editarFaq = (f: Faq) => {
+    setFormFaq({
+      pregunta: f.pregunta,
+      palabras_clave: f.palabras_clave,
+      respuesta: f.respuesta,
+      prioridad: f.prioridad,
+      activa: f.activa,
+    });
+    setEditandoFaqId(f.id);
+    setMostrarFormFaq(true);
+  };
+
+  const eliminarFaq = async (id: number) => {
+    if (!confirm('¿Eliminar esta pregunta frecuente?')) return;
+    await api.delete(`/assistant/faq/${id}/`);
+    cargar();
+  };
+
+  // ── Tareas ─────────────────────────────────────────────
+  const marcarAtendida = async (id: number) => {
+    await api.patch(`/assistant/tareas/${id}/`, { estado: 'atendida' });
     cargar();
   };
 
@@ -109,7 +196,7 @@ export default function AsistentePage() {
     <div>
       <div className="page-header">
         <h2>Asistente Conversacional (Reglas)</h2>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button
             className={tab === 'intenciones' ? '' : 'btn-secondary'}
             onClick={() => setTab('intenciones')}
@@ -117,33 +204,46 @@ export default function AsistentePage() {
             Intenciones ({intenciones.length})
           </button>
           <button
+            className={tab === 'faq' ? '' : 'btn-secondary'}
+            onClick={() => setTab('faq')}
+          >
+            FAQ ({faqs.length})
+          </button>
+          <button
             className={tab === 'conversaciones' ? '' : 'btn-secondary'}
             onClick={() => setTab('conversaciones')}
           >
             Conversaciones ({conversaciones.length})
           </button>
+          <button
+            className={tab === 'tareas' ? '' : 'btn-secondary'}
+            onClick={() => setTab('tareas')}
+          >
+            Tareas ({tareas.length})
+          </button>
         </div>
       </div>
 
+      {/* ══════════ INTENCIONES ══════════ */}
       {tab === 'intenciones' && (
         <>
           <div style={{ marginBottom: '1rem' }}>
-            <button onClick={() => (mostrarForm ? limpiarForm() : setMostrarForm(true))}>
-              {mostrarForm ? 'Cancelar' : '+ Nueva Intención'}
+            <button onClick={() => (mostrarFormInt ? limpiarFormInt() : setMostrarFormInt(true))}>
+              {mostrarFormInt ? 'Cancelar' : '+ Nueva Intención'}
             </button>
           </div>
 
-          {mostrarForm && (
-            <form className="card-form" onSubmit={guardar}>
+          {mostrarFormInt && (
+            <form className="card-form" onSubmit={guardarInt}>
               <input
                 placeholder="Nombre de la intención *"
                 required
-                value={form.nombre}
-                onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+                value={formInt.nombre}
+                onChange={(e) => setFormInt({ ...formInt, nombre: e.target.value })}
               />
               <select
-                value={form.tipo_accion}
-                onChange={(e) => setForm({ ...form, tipo_accion: e.target.value })}
+                value={formInt.tipo_accion}
+                onChange={(e) => setFormInt({ ...formInt, tipo_accion: e.target.value })}
               >
                 <option value="texto">Responder texto</option>
                 <option value="catalogo">Consultar catálogo</option>
@@ -153,14 +253,14 @@ export default function AsistentePage() {
               <input
                 placeholder="Palabras clave separadas por coma *"
                 required
-                value={form.palabras_clave}
-                onChange={(e) => setForm({ ...form, palabras_clave: e.target.value })}
+                value={formInt.palabras_clave}
+                onChange={(e) => setFormInt({ ...formInt, palabras_clave: e.target.value })}
               />
               <input
                 placeholder="Prioridad (ej. 20)"
                 type="number"
-                value={form.prioridad}
-                onChange={(e) => setForm({ ...form, prioridad: Number(e.target.value) })}
+                value={formInt.prioridad}
+                onChange={(e) => setFormInt({ ...formInt, prioridad: Number(e.target.value) })}
               />
               <textarea
                 placeholder="Respuesta. Usa {empresa} y {catalogo} *"
@@ -172,10 +272,10 @@ export default function AsistentePage() {
                   borderRadius: '6px',
                   border: '1px solid #cbd5e1',
                 }}
-                value={form.respuesta}
-                onChange={(e) => setForm({ ...form, respuesta: e.target.value })}
+                value={formInt.respuesta}
+                onChange={(e) => setFormInt({ ...formInt, respuesta: e.target.value })}
               />
-              <button type="submit">{editandoId ? 'Actualizar' : 'Guardar'}</button>
+              <button type="submit">{editandoIntId ? 'Actualizar' : 'Guardar'}</button>
             </form>
           )}
 
@@ -199,8 +299,8 @@ export default function AsistentePage() {
                   <td>{i.tipo_accion}</td>
                   <td>{i.activa ? 'Activa' : 'Inactiva'}</td>
                   <td style={{ display: 'flex', gap: '.4rem' }}>
-                    <button className="btn-secondary" onClick={() => editar(i)}>Editar</button>
-                    <button className="btn-danger" onClick={() => eliminar(i.id)}>Eliminar</button>
+                    <button className="btn-secondary" onClick={() => editarInt(i)}>Editar</button>
+                    <button className="btn-danger" onClick={() => eliminarInt(i.id)}>Eliminar</button>
                   </td>
                 </tr>
               ))}
@@ -209,6 +309,83 @@ export default function AsistentePage() {
         </>
       )}
 
+      {/* ══════════ FAQ ══════════ */}
+      {tab === 'faq' && (
+        <>
+          <div style={{ marginBottom: '1rem' }}>
+            <button onClick={() => (mostrarFormFaq ? limpiarFormFaq() : setMostrarFormFaq(true))}>
+              {mostrarFormFaq ? 'Cancelar' : '+ Nueva Pregunta Frecuente'}
+            </button>
+          </div>
+
+          {mostrarFormFaq && (
+            <form className="card-form" onSubmit={guardarFaq}>
+              <input
+                placeholder="Pregunta (ej. ¿Cuál es su horario?) *"
+                required
+                value={formFaq.pregunta}
+                onChange={(e) => setFormFaq({ ...formFaq, pregunta: e.target.value })}
+              />
+              <input
+                placeholder="Palabras clave separadas por coma *"
+                required
+                value={formFaq.palabras_clave}
+                onChange={(e) => setFormFaq({ ...formFaq, palabras_clave: e.target.value })}
+              />
+              <input
+                placeholder="Prioridad (ej. 20)"
+                type="number"
+                value={formFaq.prioridad}
+                onChange={(e) => setFormFaq({ ...formFaq, prioridad: Number(e.target.value) })}
+              />
+              <textarea
+                placeholder="Respuesta *"
+                required
+                rows={3}
+                style={{
+                  gridColumn: '1 / -1',
+                  padding: '.6rem',
+                  borderRadius: '6px',
+                  border: '1px solid #cbd5e1',
+                }}
+                value={formFaq.respuesta}
+                onChange={(e) => setFormFaq({ ...formFaq, respuesta: e.target.value })}
+              />
+              <button type="submit">{editandoFaqId ? 'Actualizar' : 'Guardar'}</button>
+            </form>
+          )}
+
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Prioridad</th>
+                <th>Pregunta</th>
+                <th>Palabras clave</th>
+                <th>Respuesta</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {faqs.map((f) => (
+                <tr key={f.id}>
+                  <td>{f.prioridad}</td>
+                  <td><strong>{f.pregunta}</strong></td>
+                  <td>{f.palabras_clave}</td>
+                  <td style={{ maxWidth: '280px' }}>{f.respuesta}</td>
+                  <td>{f.activa ? 'Activa' : 'Inactiva'}</td>
+                  <td style={{ display: 'flex', gap: '.4rem' }}>
+                    <button className="btn-secondary" onClick={() => editarFaq(f)}>Editar</button>
+                    <button className="btn-danger" onClick={() => eliminarFaq(f.id)}>Eliminar</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+
+      {/* ══════════ CONVERSACIONES ══════════ */}
       {tab === 'conversaciones' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {conversaciones.length === 0 ? (
@@ -242,6 +419,62 @@ export default function AsistentePage() {
                     </div>
                   ))}
                 </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* ══════════ TAREAS ══════════ */}
+      {tab === 'tareas' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          {tareas.length === 0 ? (
+            <p>No hay tareas pendientes generadas por el asistente.</p>
+          ) : (
+            tareas.map((t) => (
+              <div
+                key={t.id}
+                className="card-form"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '1rem',
+                  padding: '1rem 1.25rem',
+                }}
+              >
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '.55rem', marginBottom: '.25rem' }}>
+                    <strong>{t.titulo}</strong>
+                    <span
+                      style={{
+                        fontSize: '.72rem',
+                        padding: '.15rem .5rem',
+                        borderRadius: '6px',
+                        background: t.estado === 'atendida' ? '#dcfce7' : '#fef3c7',
+                        color: t.estado === 'atendida' ? '#166534' : '#92400e',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {t.estado}
+                    </span>
+                    <span style={{ fontSize: '.75rem', color: '#64748b' }}>tipo: {t.tipo}</span>
+                  </div>
+                  <p style={{ fontSize: '.88rem', color: '#475569' }}>{t.descripcion}</p>
+                  <small style={{ color: '#94a3b8' }}>
+                    {new Date(t.created_at).toLocaleString()}
+                    {t.conversacion_sesion ? ` · Sesión ${t.conversacion_sesion}` : ''}
+                  </small>
+                </div>
+                {t.estado === 'pendiente' && (
+                  <button
+                    className="btn-secondary"
+                    onClick={() => marcarAtendida(t.id)}
+                    style={{ whiteSpace: 'nowrap' }}
+                  >
+                    Marcar atendida
+                  </button>
+                )}
               </div>
             ))
           )}

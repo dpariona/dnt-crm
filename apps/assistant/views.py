@@ -2,8 +2,18 @@ from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import PermissionDenied
 
-from .models import Intencion, Conversacion
-from .serializers import IntencionSerializer, ConversacionSerializer
+from .models import (
+    Intencion,
+    Conversacion,
+    PreguntaFrecuente,
+    TareaAsistente,
+)
+from .serializers import (
+    IntencionSerializer,
+    ConversacionSerializer,
+    PreguntaFrecuenteSerializer,
+    TareaAsistenteSerializer,
+)
 
 
 class AssistantTenantMixin:
@@ -28,6 +38,18 @@ class IntencionViewSet(AssistantTenantMixin, viewsets.ModelViewSet):
         serializer.save(empresa_id=self.get_empresa_id())
 
 
+class PreguntaFrecuenteViewSet(AssistantTenantMixin, viewsets.ModelViewSet):
+    serializer_class = PreguntaFrecuenteSerializer
+
+    def get_queryset(self):
+        return PreguntaFrecuente.objects.filter(
+            empresa_id=self.get_empresa_id()
+        ).order_by("-prioridad", "pregunta")
+
+    def perform_create(self, serializer):
+        serializer.save(empresa_id=self.get_empresa_id())
+
+
 class ConversacionViewSet(AssistantTenantMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = ConversacionSerializer
 
@@ -37,3 +59,15 @@ class ConversacionViewSet(AssistantTenantMixin, viewsets.ReadOnlyModelViewSet):
             .prefetch_related("mensajes")
             .order_by("-created_at")
         )
+
+
+class TareaAsistenteViewSet(AssistantTenantMixin, viewsets.ModelViewSet):
+    serializer_class = TareaAsistenteSerializer
+
+    def get_queryset(self):
+        return TareaAsistente.objects.filter(
+            empresa_id=self.get_empresa_id()
+        ).select_related("conversacion")
+
+    def perform_create(self, serializer):
+        serializer.save(empresa_id=self.get_empresa_id())

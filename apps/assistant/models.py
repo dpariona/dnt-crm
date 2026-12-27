@@ -82,3 +82,63 @@ class Mensaje(TenantModel):
         verbose_name = "Mensaje"
         verbose_name_plural = "Mensajes"
         ordering = ["created_at"]
+
+
+class PreguntaFrecuente(TenantModel):
+    pregunta = models.CharField(max_length=255)
+    palabras_clave = models.TextField(
+        help_text="Separadas por coma. Ej: horario, atencion, abren, cierran"
+    )
+    respuesta = models.TextField()
+    prioridad = models.PositiveSmallIntegerField(default=10)
+    activa = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Pregunta frecuente"
+        verbose_name_plural = "Preguntas frecuentes"
+        ordering = ["-prioridad", "pregunta"]
+
+    def __str__(self):
+        return self.pregunta
+
+    def lista_palabras(self):
+        return [p.strip().lower() for p in self.palabras_clave.split(",") if p.strip()]
+
+
+class TareaAsistente(TenantModel):
+    class Tipo(models.TextChoices):
+        DERIVACION = "derivacion", "Derivación a asesor"
+        CITA = "cita", "Cita confirmada"
+        SEGUIMIENTO = "seguimiento", "Seguimiento"
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "Pendiente"
+        ATENDIDA = "atendida", "Atendida"
+
+    tipo = models.CharField(max_length=20, choices=Tipo.choices)
+    titulo = models.CharField(max_length=200)
+    descripcion = models.TextField(blank=True)
+    estado = models.CharField(
+        max_length=20, choices=Estado.choices, default=Estado.PENDIENTE
+    )
+    conversacion = models.ForeignKey(
+        Conversacion, on_delete=models.SET_NULL, null=True, blank=True, related_name="tareas"
+    )
+    asignado_a = models.ForeignKey(
+        "accounts.Usuario",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="tareas_asistente",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Tarea del asistente"
+        verbose_name_plural = "Tareas del asistente"
+        ordering = ["estado", "-created_at"]
+
+    def __str__(self):
+        return f"{self.titulo} ({self.get_tipo_display()})"

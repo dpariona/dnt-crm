@@ -4,6 +4,7 @@ import re
 import unicodedata
 from pathlib import Path
 from datetime import datetime, timedelta, time as dt_time
+from difflib import SequenceMatcher
 from typing import List, Optional, Dict, Any
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -21,7 +22,13 @@ from pydantic import BaseModel
 
 from apps.tenancy.models import Empresa
 from apps.tenancy.context import set_current_empresa_id
-from apps.assistant.models import Intencion, Conversacion, Mensaje
+from apps.assistant.models import (
+    Intencion,
+    Conversacion,
+    Mensaje,
+    PreguntaFrecuente,
+    TareaAsistente,
+)
 from apps.catalog.models import Producto
 from apps.crm.models import Prospecto, Cita
 
@@ -76,6 +83,19 @@ def calcular_confianza(mensaje_norm: str, palabras: List[str]) -> float:
     return aciertos / len(palabras)
 
 
+def similitud_texto(a: str, b: str) -> float:
+    """Similitud combinada (SequenceMatcher + Jaccard de tokens)."""
+    if not a or not b:
+        return 0.0
+    a_n, b_n = normalizar(a), normalizar(b)
+    seq = SequenceMatcher(None, a_n, b_n).ratio()
+    tokens_a = set(a_n.split())
+    tokens_b = set(b_n.split())
+    union = tokens_a | tokens_b
+    jaccard = (len(tokens_a & tokens_b) / len(union)) if union else 0.0
+    return max(seq, jaccard)
+
+
 def texto_catalogo() -> str:
     productos = Producto.objects.filter(activo=True).order_by("nombre")
     if not productos.exists():
@@ -98,7 +118,7 @@ def guardar_mensaje(empresa, conv, remitente, contenido, intencion="", confianza
     )
 
 
-def parsear_fecha(texto: str) -> Optional[datetime.date]:
+def parsear_fecha(texto: str):
     """Acepta 'hoy', 'mañana', 'pasado manana', día de semana o YYYY-MM-DD / DD/MM/YYYY."""
     t = normalizar(texto)
     hoy = timezone.localdate()
@@ -121,7 +141,6 @@ def parsear_fecha(texto: str) -> Optional[datetime.date]:
                 delta = 7
             return hoy + timedelta(days=delta)
 
-    # Formatos numéricos
     for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
         try:
             return datetime.strptime(texto.strip(), fmt).date()
@@ -131,7 +150,7 @@ def parsear_fecha(texto: str) -> Optional[datetime.date]:
 
 
 def slots_disponibles(empresa, fecha) -> List[datetime]:
-    """Genera bloques de 30 min entre 09:00 y 12:00 y 15:00 y 17:30, libres de solapamiento."""
+    """Genera bloques de 30 min entre 09:00-12:00 y 15:00-17:30, libres de solapamiento."""
     bloques = []
     horas = [(9, 0), (9, 30), (10, 0), (10, 30), (11, 0), (11, 30),
              (15, 0), (15, 30), (16, 0), (16, 30), (17, 0), (17, 30)]
@@ -158,15 +177,13 @@ def slots_disponibles(empresa, fecha) -> List[datetime]:
     return bloques
 
 
-def buscar_producto(texto: str, productos) -> Optional[Producto]:
+def buscar_producto(texto: str, productos):
     t_norm = normalizar(texto)
     lista = list(productos)
-    # Por número de opción (1, 2, 3...)
     if t_norm.isdigit():
         idx = int(t_norm) - 1
         if 0 <= idx < len(lista):
             return lista[idx]
-    # Por coincidencia de nombre
     for p in lista:
         nombre_norm = normalizar(p.nombre)
         if nombre_norm in t_norm or t_norm in nombre_norm:
@@ -271,7 +288,7 @@ def chat(req: ChatRequest):
             guardar_mensaje(empresa, conv, "bot", resp, intencion="Capturando fecha")
             return ChatResponse(respuesta=resp, intencion="Capturando fecha", confianza=1.0, opciones=opciones)
 
-        # 2. Selección de fecha y cálculo de horarios
+        # 2. Selección de fecha
         if conv.estado_actual == "cita_fecha":
             fecha = parsear_fecha(req.mensaje)
             if not fecha:
@@ -299,7 +316,6 @@ def chat(req: ChatRequest):
         if conv.estado_actual == "cita_hora":
             slots_iso = datos.get("slots", [])
             elegido = None
-            # Por hora HH:MM
             m = re.search(r"(\d{1,2}:\d{2})", req.mensaje)
             if m:
                 hora_txt = m.group(1).zfill(5)
@@ -308,7 +324,6 @@ def chat(req: ChatRequest):
                     if dt.strftime("%H:%M") == hora_txt:
                         elegido = iso
                         break
-            # Por número de opción
             elif mensaje_norm.isdigit():
                 idx = int(mensaje_norm) - 1
                 if 0 <= idx < len(slots_iso):
@@ -385,6 +400,16 @@ def chat(req: ChatRequest):
                     notas=f"Reservada desde chat ({conv.sesion_id}). Tel: {datos.get('telefono', '')}",
                     prospecto=prospecto,
                 )
+                TareaAsistente.all_objects.create(
+                    empresa=empresa,
+                    tipo=TareaAsistente.Tipo.CITA,
+                    titulo=f"Cita confirmada: {datos.get('servicio_nombre', 'Servicio')} - {datos.get('nombre', '')}",
+                    descripcion=(
+                        f"Cliente: {datos.get('nombre')} | Tel: {datos.get('telefono')} | "
+                        f"Inicio: {inicio.isoformat()} | Servicio: {datos.get('servicio_nombre')}"
+                    ),
+                    conversacion=conv,
+                )
                 conv.contacto_nombre = datos.get("nombre", "")
                 conv.contacto_telefono = datos.get("telefono", "")
                 conv.estado_actual = ""
@@ -408,7 +433,35 @@ def chat(req: ChatRequest):
                                     opciones=["Agendar cita", "Ver catálogo"])
 
     # ============================================================
-    # DETECCIÓN DE INTENCIONES
+    # 1. BUSCAR EN FAQ (preguntas frecuentes editables por empresa)
+    # ============================================================
+    faqs = PreguntaFrecuente.objects.filter(activa=True).order_by("-prioridad")
+    mejor_faq = None
+    mejor_faq_score = 0.0
+    for faq in faqs:
+        score_kw = calcular_confianza(mensaje_norm, faq.lista_palabras())
+        score_sim = similitud_texto(req.mensaje, faq.pregunta) * 0.7
+        score = max(score_kw, score_sim)
+        if score > mejor_faq_score:
+            mejor_faq_score = score
+            mejor_faq = faq
+
+    if mejor_faq and mejor_faq_score >= 0.45:
+        resp = mejor_faq.respuesta
+        guardar_mensaje(
+            empresa, conv, "bot", resp,
+            intencion=f"FAQ: {mejor_faq.pregunta}",
+            confianza=round(mejor_faq_score, 2),
+        )
+        return ChatResponse(
+            respuesta=resp,
+            intencion=f"FAQ: {mejor_faq.pregunta}",
+            confianza=round(mejor_faq_score, 2),
+            opciones=["Ver catálogo", "Agendar cita", "Hablar con asesor"],
+        )
+
+    # ============================================================
+    # 2. DETECCIÓN DE INTENCIONES
     # ============================================================
     intenciones = Intencion.objects.filter(activa=True).order_by("-prioridad")
     mejor = None
@@ -427,8 +480,11 @@ def chat(req: ChatRequest):
             "Puedo mostrarte nuestro catálogo, agendar una cita o derivarte con un asesor."
         )
         guardar_mensaje(empresa, conv, "bot", resp, confianza=mejor_score)
-        return ChatResponse(respuesta=resp, confianza=mejor_score,
-                            opciones=["Ver catálogo", "Agendar cita", "Hablar con asesor"])
+        return ChatResponse(
+            respuesta=resp,
+            confianza=mejor_score,
+            opciones=["Ver catálogo", "Agendar cita", "Hablar con asesor"],
+        )
 
     derivar = False
     catalogo_txt = texto_catalogo() if mejor.tipo_accion == Intencion.TipoAccion.CATALOGO else ""
@@ -446,10 +502,22 @@ def chat(req: ChatRequest):
         if "servicio" not in normalizar(resp):
             resp = resp + "\n¿Qué servicio te interesa? Elige una opción:"
         guardar_mensaje(empresa, conv, "bot", resp, intencion=mejor.nombre, confianza=round(mejor_score, 2))
-        return ChatResponse(respuesta=resp, intencion=mejor.nombre, confianza=round(mejor_score, 2), opciones=opciones)
+        return ChatResponse(
+            respuesta=resp,
+            intencion=mejor.nombre,
+            confianza=round(mejor_score, 2),
+            opciones=opciones,
+        )
 
     if mejor.tipo_accion == Intencion.TipoAccion.DERIVAR_HUMANO:
         derivar = True
+        TareaAsistente.all_objects.create(
+            empresa=empresa,
+            tipo=TareaAsistente.Tipo.DERIVACION,
+            titulo=f"Solicitud de asesor desde chat ({conv.sesion_id})",
+            descripcion=f"El cliente pidió hablar con un asesor. Último mensaje: {req.mensaje}",
+            conversacion=conv,
+        )
         opciones = ["Agendar cita", "Ver catálogo"]
     elif mejor.tipo_accion == Intencion.TipoAccion.CATALOGO:
         opciones = ["Agendar cita", "Hablar con asesor"]
