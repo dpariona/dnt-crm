@@ -1,23 +1,42 @@
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
-from .models import Cliente, Prospecto
-from .serializers import ClienteSerializer, ProspectoSerializer
+from rest_framework.exceptions import PermissionDenied
+
+from .models import Cliente, Prospecto, Cita
+from .serializers import ClienteSerializer, ProspectoSerializer, CitaSerializer
 
 
-class ClienteViewSet(viewsets.ModelViewSet):
-    queryset = Cliente.objects.all() # El TenantManager filtrará por la empresa del token JWT
+class TenantViewSetMixin:
+    permission_classes = [IsAuthenticated]
+
+    def get_empresa_id(self):
+        empresa_id = getattr(self.request, "empresa_id", None)
+        if not empresa_id:
+            raise PermissionDenied("No hay una empresa activa en el token.")
+        return empresa_id
+
+    def perform_create(self, serializer):
+        serializer.save(empresa_id=self.get_empresa_id())
+
+
+class ClienteViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     serializer_class = ClienteSerializer
-    permission_classes = [IsAuthenticated]
 
-    def perform_create(self, serializer):
-        # Aquí inyectamos la empresa activa (resuelta por el middleware) al guardar
-        serializer.save(empresa_id=self.request.empresa_id)
+    def get_queryset(self):
+        return Cliente.objects.filter(empresa_id=self.get_empresa_id())
 
 
-class ProspectoViewSet(viewsets.ModelViewSet):
-    queryset = Prospecto.objects.all()
+class ProspectoViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     serializer_class = ProspectoSerializer
-    permission_classes = [IsAuthenticated]
 
-    def perform_create(self, serializer):
-        serializer.save(empresa_id=self.request.empresa_id)
+    def get_queryset(self):
+        return Prospecto.objects.filter(empresa_id=self.get_empresa_id())
+
+
+class CitaViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
+    serializer_class = CitaSerializer
+
+    def get_queryset(self):
+        return Cita.objects.filter(empresa_id=self.get_empresa_id()).select_related(
+            "cliente", "prospecto"
+        )

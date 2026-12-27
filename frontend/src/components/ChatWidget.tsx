@@ -3,18 +3,22 @@ import { useState, useRef, useEffect, FormEvent } from 'react';
 interface ChatMessage {
   remitente: 'usuario' | 'bot';
   contenido: string;
+  opciones?: string[];
 }
 
 interface Props {
   empresaSlug: string;
   empresaNombre: string;
-  onDerivarHumano?: () => void;
 }
 
 export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
   const [abierto, setAbierto] = useState(false);
   const [mensajes, setMensajes] = useState<ChatMessage[]>([
-    { remitente: 'bot', contenido: `¡Hola! Soy el asistente virtual de ${empresaNombre}. ¿En qué puedo ayudarte?` },
+    {
+      remitente: 'bot',
+      contenido: `¡Hola! Soy el asistente virtual de ${empresaNombre}. ¿En qué puedo ayudarte?`,
+      opciones: ['Ver catálogo', 'Agendar cita', 'Hablar con asesor'],
+    },
   ]);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -32,13 +36,12 @@ export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
     if (abierto) bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [mensajes, abierto]);
 
-  const enviar = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!texto.trim() || enviando) return;
+  const enviarTexto = async (textoUsuario: string) => {
+    const limpio = textoUsuario.trim();
+    if (!limpio || enviando) return;
 
-    const textoUsuario = texto.trim();
     setTexto('');
-    setMensajes((prev) => [...prev, { remitente: 'usuario', contenido: textoUsuario }]);
+    setMensajes((prev) => [...prev, { remitente: 'usuario', contenido: limpio }]);
     setEnviando(true);
 
     try {
@@ -48,14 +51,18 @@ export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
         body: JSON.stringify({
           empresa_slug: empresaSlug,
           sesion_id: sesionId,
-          mensaje: textoUsuario,
+          mensaje: limpio,
           canal: 'web',
         }),
       });
       const data = await res.json();
       setMensajes((prev) => [
         ...prev,
-        { remitente: 'bot', contenido: data.respuesta || 'Sin respuesta.' },
+        {
+          remitente: 'bot',
+          contenido: data.respuesta || 'Sin respuesta.',
+          opciones: data.opciones || [],
+        },
       ]);
     } catch {
       setMensajes((prev) => [
@@ -65,6 +72,11 @@ export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
     } finally {
       setEnviando(false);
     }
+  };
+
+  const enviar = (e: FormEvent) => {
+    e.preventDefault();
+    enviarTexto(texto);
   };
 
   return (
@@ -91,6 +103,20 @@ export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
                 {m.contenido.split('\n').map((linea, i) => (
                   <span key={i}>{linea}<br /></span>
                 ))}
+                {m.remitente === 'bot' && m.opciones && m.opciones.length > 0 && (
+                  <div className="chat-quick-replies">
+                    {m.opciones.map((op, j) => (
+                      <button
+                        key={j}
+                        type="button"
+                        onClick={() => enviarTexto(op)}
+                        disabled={enviando}
+                      >
+                        {op}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
             <div ref={bottomRef} />

@@ -1,0 +1,48 @@
+p4MY7k3al9
+
+1.Django (8000):
+powershell
+cd H:\laragon\www\dnt-crm
+.venv\Scripts\activate
+python manage.py runserver
+
+2.FastAPI (8001):
+powershell
+cd H:\laragon\www\dnt-crm
+.venv\Scripts\activate
+uvicorn services.assistant_api.main:app --reload --port 8001
+
+3.React (5173):
+powershell
+cd H:\laragon\www\dnt-crm\frontend
+npm run dev
+
+powershell -ExecutionPolicy Bypass -File .\start_local.ps1
+powershell -ExecutionPolicy Bypass -File .\start_local.ps1
+
+
+Se abrirán 3 ventanas de PowerShell:
+Django en http://127.0.0.1:8000
+FastAPI en http://127.0.0.1:8001
+React/Vite en http://localhost:5173
+Python funciona. VersiÃ³n: 3.13.18 (main, Oct 26 2026, 00:00:00) [GCC 12.2.1 20221121 (Red Hat 12.2.1-7)]
+
+google AI Studio
+
+todo es causa y efecto.
+
+
+--------------
+source /home/dntnetp1/virtualenv/testpython/3.13/bin/activate && cd /home/dntnetp1/testpython
+source /home/dntnetp1/virtualenv/testpython/3.12/bin/activate && cd /home/dntnetp1/testpython
+source /home/dntnetp1/virtualenv/testpython/3.11/bin/activate && cd /home/dntnetp1/testpython
+source /home/dntnetp1/virtualenv/testpython311/3.11/bin/activate && cd /home/dntnetp1/testpython311
+
+
+Campo	Valor
+Versión de Python	3.13.18
+Raíz de aplicación	testpython
+URL de la aplicación	dnt.net.pe + /testpython
+Archivo de inicio de la aplicación	version.py
+Punto de entrada de la aplicación	application
+Environment variables	Vacío

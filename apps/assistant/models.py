@@ -7,13 +7,14 @@ class Intencion(TenantModel):
         TEXTO = "texto", "Responder texto"
         CATALOGO = "catalogo", "Consultar catálogo"
         DERIVAR_HUMANO = "derivar_humano", "Derivar a humano"
+        CAPTURAR_CITA = "capturar_cita", "Capturar cita / lead"
 
     nombre = models.CharField(max_length=120)
     palabras_clave = models.TextField(
         help_text="Separadas por coma. Ej: precio, cuánto cuesta, costo, tarifa"
     )
     respuesta = models.TextField(
-        help_text="Puedes usar {catalogo} para insertar la lista de productos/servicios."
+        help_text="Puedes usar {empresa} y {catalogo}."
     )
     tipo_accion = models.CharField(
         max_length=20, choices=TipoAccion.choices, default=TipoAccion.TEXTO
@@ -43,6 +44,10 @@ class Conversacion(TenantModel):
     canal = models.CharField(max_length=20, choices=Canal.choices, default=Canal.WEB)
     contacto_nombre = models.CharField(max_length=150, blank=True)
     contacto_telefono = models.CharField(max_length=30, blank=True)
+
+    estado_actual = models.CharField(max_length=50, blank=True, default="")
+    datos_temporales = models.JSONField(default=dict, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
