@@ -29,7 +29,7 @@ from apps.assistant.models import (
     PreguntaFrecuente,
     TareaAsistente,
 )
-from apps.catalog.models import Producto
+from apps.catalog.models import Producto, Categoria
 from apps.crm.models import Prospecto, Cita
 
 app = FastAPI(title="DNT CRM AI - Motor Conversacional (Reglas)")
@@ -80,11 +80,13 @@ def calcular_confianza(mensaje_norm: str, palabras: List[str]) -> float:
                 aciertos += 1
         elif p_norm in tokens or p_norm in mensaje_norm:
             aciertos += 1
-    return aciertos / len(palabras)
+    if aciertos == 0:
+        return 0.0
+    base = min(len(palabras), 4)
+    return min(1.0, aciertos / max(1, base))
 
 
 def similitud_texto(a: str, b: str) -> float:
-    """Similitud combinada (SequenceMatcher + Jaccard de tokens)."""
     if not a or not b:
         return 0.0
     a_n, b_n = normalizar(a), normalizar(b)
@@ -96,15 +98,33 @@ def similitud_texto(a: str, b: str) -> float:
     return max(seq, jaccard)
 
 
-def texto_catalogo() -> str:
-    productos = Producto.objects.filter(activo=True).order_by("nombre")
-    if not productos.exists():
-        return "Por el momento no tenemos productos ni servicios activos en el catálogo."
+def icono_producto(p) -> str:
+    if getattr(p, "icono", ""):
+        return p.icono
+    return "🛠️" if p.tipo == "servicio" else "📦"
+
+
+def texto_catalogo(categoria=None) -> str:
+    qs = (
+        Producto.objects.filter(activo=True)
+        .select_related("categoria")
+        .order_by("categoria__nombre", "nombre")
+    )
+    if categoria is not None:
+        qs = qs.filter(categoria=categoria)
+
+    if not qs.exists():
+        return "Por el momento no tenemos productos ni servicios activos en esta categoría."
+
     lineas = []
-    for p in productos:
+    for p in qs:
         cat = f" [{p.categoria.nombre}]" if p.categoria else ""
-        lineas.append(f"- {p.nombre}{cat}: S/ {p.precio:.2f}")
+        lineas.append(f"{icono_producto(p)} {p.nombre}{cat}: S/ {p.precio:.2f}")
     return "\n".join(lineas)
+
+
+def categorias_disponibles():
+    return list(Categoria.objects.filter(activa=True).order_by("nombre"))
 
 
 def guardar_mensaje(empresa, conv, remitente, contenido, intencion="", confianza=None):
@@ -119,7 +139,6 @@ def guardar_mensaje(empresa, conv, remitente, contenido, intencion="", confianza
 
 
 def parsear_fecha(texto: str):
-    """Acepta 'hoy', 'mañana', 'pasado manana', día de semana o YYYY-MM-DD / DD/MM/YYYY."""
     t = normalizar(texto)
     hoy = timezone.localdate()
 
@@ -150,7 +169,6 @@ def parsear_fecha(texto: str):
 
 
 def slots_disponibles(empresa, fecha) -> List[datetime]:
-    """Genera bloques de 30 min entre 09:00-12:00 y 15:00-17:30, libres de solapamiento."""
     bloques = []
     horas = [(9, 0), (9, 30), (10, 0), (10, 30), (11, 0), (11, 30),
              (15, 0), (15, 30), (16, 0), (16, 30), (17, 0), (17, 30)]
@@ -214,7 +232,12 @@ def landing_info(empresa_slug: str):
         raise HTTPException(status_code=404, detail="Empresa no encontrada")
 
     set_current_empresa_id(empresa.id)
-    productos = Producto.objects.filter(activo=True).select_related("categoria").order_by("nombre")
+    productos = (
+        Producto.objects.filter(activo=True)
+        .select_related("categoria")
+        .order_by("categoria__nombre", "nombre")
+    )
+    categorias = categorias_disponibles()
 
     data_productos = [
         {
@@ -224,12 +247,20 @@ def landing_info(empresa_slug: str):
             "descripcion": p.descripcion,
             "precio": str(p.precio),
             "categoria": p.categoria.nombre if p.categoria else None,
+            "icono": icono_producto(p),
         }
         for p in productos
     ]
 
     return {
-        "empresa": {"nombre": empresa.nombre, "slug": empresa.slug},
+        "empresa": {
+            "nombre": empresa.nombre,
+            "slug": empresa.slug,
+            "descripcion": empresa.descripcion or "Catálogo de productos y servicios con atención personalizada.",
+            "telefono": empresa.telefono or "",
+            "email": empresa.email_contacto or "",
+        },
+        "categorias": [{"id": c.id, "nombre": c.nombre} for c in categorias],
         "productos": data_productos,
     }
 
@@ -255,7 +286,79 @@ def chat(req: ChatRequest):
     productos = Producto.objects.filter(activo=True).order_by("nombre")
 
     # ============================================================
-    # FLUJO GUIADO DE CAPTACIÓN DE CITAS
+    # COMANDOS UNIVERSALES (botones rápidos)
+    # ============================================================
+    if mensaje_norm in {"ver catalogo", "catalogo", "precios", "ver servicios"}:
+        conv.estado_actual = ""
+        conv.datos_temporales = {}
+        conv.save()
+        cats = categorias_disponibles()
+        if not cats:
+            resp = f"Este es el catálogo de {empresa.nombre}:\n\n{texto_catalogo()}"
+            opciones = ["Agendar cita", "Hablar con asesor"]
+        else:
+            resp = (
+                f"Estos son los productos y servicios de {empresa.nombre}. "
+                "Elige una categoría para ver sus productos o 'Ver todos' para ver el catálogo completo:"
+            )
+            opciones = ["Ver todos"] + [c.nombre for c in cats][:6]
+        guardar_mensaje(empresa, conv, "bot", resp, intencion="Consulta de catálogo", confianza=1.0)
+        return ChatResponse(
+            respuesta=resp,
+            intencion="Consulta de catálogo",
+            confianza=1.0,
+            opciones=opciones,
+        )
+
+    if not conv.estado_actual:
+        if mensaje_norm in {"ver todos", "todos", "todos los servicios", "todo el catalogo", "ver todo"}:
+            resp = f"Catálogo completo de {empresa.nombre}:\n\n{texto_catalogo()}"
+            guardar_mensaje(empresa, conv, "bot", resp, intencion="Consulta de catálogo (todos)", confianza=1.0)
+            return ChatResponse(
+                respuesta=resp,
+                intencion="Consulta de catálogo (todos)",
+                confianza=1.0,
+                opciones=["Agendar cita", "Hablar con asesor"],
+            )
+
+        for c in categorias_disponibles():
+            if normalizar(c.nombre) == mensaje_norm or normalizar(c.nombre) in mensaje_norm:
+                resp = f"Productos y servicios de {c.nombre}:\n\n{texto_catalogo(categoria=c)}"
+                guardar_mensaje(empresa, conv, "bot", resp, intencion=f"Consulta de catálogo ({c.nombre})", confianza=1.0)
+                return ChatResponse(
+                    respuesta=resp,
+                    intencion=f"Consulta de catálogo ({c.nombre})",
+                    confianza=1.0,
+                    opciones=["Ver todos", "Agendar cita", "Hablar con asesor"],
+                )
+
+    if mensaje_norm in {"hablar con asesor", "asesor", "hablar con alguien", "atencion humana"}:
+        conv.estado_actual = "asesor_nombre"
+        conv.datos_temporales = {"motivo_inicial": req.mensaje}
+        conv.save()
+        resp = "Claro. Para que un asesor te contacte, ¿cuál es tu nombre completo?"
+        guardar_mensaje(empresa, conv, "bot", resp, intencion="Solicitud de asesor", confianza=1.0)
+        return ChatResponse(
+            respuesta=resp,
+            intencion="Solicitud de asesor",
+            confianza=1.0,
+        )
+
+    if mensaje_norm in {"agendar cita", "agendar", "quiero una cita", "reservar cita"}:
+        if not productos.exists():
+            resp = "Aún no tenemos servicios cargados en el catálogo para agendar."
+            guardar_mensaje(empresa, conv, "bot", resp, intencion="Agendar cita")
+            return ChatResponse(respuesta=resp, intencion="Agendar cita", confianza=1.0)
+        conv.estado_actual = "cita_servicio"
+        conv.datos_temporales = {}
+        conv.save()
+        opciones = [p.nombre for p in productos][:6]
+        resp = f"¡Claro! Vamos a registrar tu solicitud en {empresa.nombre}.\n¿Qué servicio te interesa? Elige una opción:"
+        guardar_mensaje(empresa, conv, "bot", resp, intencion="Agendar cita", confianza=1.0)
+        return ChatResponse(respuesta=resp, intencion="Agendar cita", confianza=1.0, opciones=opciones)
+
+    # ============================================================
+    # FLUJOS GUIADOS (ESTADOS)
     # ============================================================
     if conv.estado_actual:
         if mensaje_norm in {"cancelar", "salir", "olvidalo", "no gracias"}:
@@ -264,17 +367,78 @@ def chat(req: ChatRequest):
             conv.save()
             resp = "He cancelado el proceso. ¿En qué más puedo ayudarte?"
             guardar_mensaje(empresa, conv, "bot", resp, intencion="Captura cancelada")
-            return ChatResponse(respuesta=resp, intencion="Captura cancelada", confianza=1.0,
-                                opciones=["Ver catálogo", "Agendar cita", "Hablar con asesor"])
+            return ChatResponse(
+                respuesta=resp,
+                intencion="Captura cancelada",
+                confianza=1.0,
+                opciones=["Ver catálogo", "Agendar cita", "Hablar con asesor"],
+            )
 
         datos: Dict[str, Any] = dict(conv.datos_temporales or {})
 
-        # 1. Selección de servicio
+        # ── Flujo: solicitar asesor ─────────────────────────────
+        if conv.estado_actual == "asesor_nombre":
+            if len(req.mensaje.strip()) < 2:
+                resp = "Por favor escribe tu nombre completo."
+                return ChatResponse(respuesta=resp, intencion="Nombre inválido", confianza=0.5)
+            datos["nombre"] = req.mensaje.strip()
+            conv.datos_temporales = datos
+            conv.estado_actual = "asesor_telefono"
+            conv.save()
+            resp = f"Gracias, {datos['nombre']}. ¿Cuál es tu número de celular o WhatsApp?"
+            guardar_mensaje(empresa, conv, "bot", resp, intencion="Capturando teléfono asesor")
+            return ChatResponse(respuesta=resp, intencion="Capturando teléfono asesor", confianza=1.0)
+
+        if conv.estado_actual == "asesor_telefono":
+            tel = re.sub(r"\D", "", req.mensaje)
+            if len(tel) < 6:
+                resp = "El número parece incompleto. Escribe tu celular (ej. 987654321)."
+                return ChatResponse(respuesta=resp, intencion="Teléfono inválido", confianza=0.5)
+            datos["telefono"] = req.mensaje.strip()
+
+            Prospecto.all_objects.create(
+                empresa=empresa,
+                nombre=datos.get("nombre", "Contacto Chat"),
+                telefono=datos.get("telefono", ""),
+                etapa=Prospecto.Etapa.CONTACTADO,
+                monto_estimado=0,
+            )
+            TareaAsistente.all_objects.create(
+                empresa=empresa,
+                tipo=TareaAsistente.Tipo.DERIVACION,
+                titulo=f"Solicitud de asesor: {datos.get('nombre', '')}",
+                descripcion=(
+                    f"Cliente solicitó asesor desde chat ({conv.sesion_id}). "
+                    f"Nombre: {datos.get('nombre')} | Teléfono: {datos.get('telefono')} | "
+                    f"Motivo inicial: {datos.get('motivo_inicial', '')}"
+                ),
+                conversacion=conv,
+            )
+            conv.contacto_nombre = datos.get("nombre", "")
+            conv.contacto_telefono = datos.get("telefono", "")
+            conv.estado_actual = ""
+            conv.datos_temporales = {}
+            conv.save()
+
+            resp = (
+                f"Listo, {datos['nombre']}. He registrado tu solicitud y un asesor de "
+                f"{empresa.nombre} te contactará al {datos['telefono']} a la brevedad."
+            )
+            guardar_mensaje(empresa, conv, "bot", resp, intencion="Asesor solicitado", confianza=1.0)
+            return ChatResponse(
+                respuesta=resp,
+                intencion="Asesor solicitado",
+                confianza=1.0,
+                derivar_humano=True,
+                opciones=["Ver catálogo", "Agendar cita"],
+            )
+
+        # ── Flujo: agendar cita ─────────────────────────────────
         if conv.estado_actual == "cita_servicio":
             prod = buscar_producto(req.mensaje, productos)
             if not prod:
                 opciones = [p.nombre for p in productos][:6]
-                resp = "No identifiqué ese servicio. Elige uno de la lista o escribe su número:"
+                resp = "No identifiqué ese servicio. Elige uno de la lista:"
                 guardar_mensaje(empresa, conv, "bot", resp, intencion="Servicio no encontrado")
                 return ChatResponse(respuesta=resp, intencion="Servicio no encontrado", confianza=0.5, opciones=opciones)
             datos["servicio_id"] = prod.id
@@ -284,11 +448,10 @@ def chat(req: ChatRequest):
             conv.estado_actual = "cita_fecha"
             conv.save()
             opciones = ["Mañana", "Pasado mañana", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes"]
-            resp = f"Excelente, servicio: *{prod.nombre}* (S/ {prod.precio:.2f}). ¿Para qué fecha deseas la cita?"
+            resp = f"Excelente, servicio: {prod.nombre} (S/ {prod.precio:.2f}). ¿Para qué fecha deseas la cita?"
             guardar_mensaje(empresa, conv, "bot", resp, intencion="Capturando fecha")
             return ChatResponse(respuesta=resp, intencion="Capturando fecha", confianza=1.0, opciones=opciones)
 
-        # 2. Selección de fecha
         if conv.estado_actual == "cita_fecha":
             fecha = parsear_fecha(req.mensaje)
             if not fecha:
@@ -312,7 +475,6 @@ def chat(req: ChatRequest):
             guardar_mensaje(empresa, conv, "bot", resp, intencion="Capturando hora")
             return ChatResponse(respuesta=resp, intencion="Capturando hora", confianza=1.0, opciones=opciones)
 
-        # 3. Selección de hora
         if conv.estado_actual == "cita_hora":
             slots_iso = datos.get("slots", [])
             elegido = None
@@ -343,7 +505,6 @@ def chat(req: ChatRequest):
             guardar_mensaje(empresa, conv, "bot", resp, intencion="Capturando nombre")
             return ChatResponse(respuesta=resp, intencion="Capturando nombre", confianza=1.0)
 
-        # 4. Nombre
         if conv.estado_actual == "cita_nombre":
             if len(req.mensaje.strip()) < 2:
                 resp = "Por favor escribe tu nombre completo."
@@ -356,7 +517,6 @@ def chat(req: ChatRequest):
             guardar_mensaje(empresa, conv, "bot", resp, intencion="Capturando teléfono")
             return ChatResponse(respuesta=resp, intencion="Capturando teléfono", confianza=1.0)
 
-        # 5. Teléfono
         if conv.estado_actual == "cita_telefono":
             tel = re.sub(r"\D", "", req.mensaje)
             if len(tel) < 6:
@@ -379,7 +539,6 @@ def chat(req: ChatRequest):
             return ChatResponse(respuesta=resp, intencion="Confirmando cita", confianza=1.0,
                                 opciones=["Sí, confirmar", "No, cancelar"])
 
-        # 6. Confirmación final
         if conv.estado_actual == "cita_confirmar":
             if mensaje_norm.startswith(("si", "sí", "confirm", "ok", "de acuerdo", "dale")):
                 inicio = datetime.fromisoformat(datos["inicio_iso"])
@@ -433,7 +592,7 @@ def chat(req: ChatRequest):
                                     opciones=["Agendar cita", "Ver catálogo"])
 
     # ============================================================
-    # 1. BUSCAR EN FAQ (preguntas frecuentes editables por empresa)
+    # FAQ
     # ============================================================
     faqs = PreguntaFrecuente.objects.filter(activa=True).order_by("-prioridad")
     mejor_faq = None
@@ -461,7 +620,7 @@ def chat(req: ChatRequest):
         )
 
     # ============================================================
-    # 2. DETECCIÓN DE INTENCIONES
+    # INTENCIONES
     # ============================================================
     intenciones = Intencion.objects.filter(activa=True).order_by("-prioridad")
     mejor = None
@@ -510,16 +669,14 @@ def chat(req: ChatRequest):
         )
 
     if mejor.tipo_accion == Intencion.TipoAccion.DERIVAR_HUMANO:
-        derivar = True
-        TareaAsistente.all_objects.create(
-            empresa=empresa,
-            tipo=TareaAsistente.Tipo.DERIVACION,
-            titulo=f"Solicitud de asesor desde chat ({conv.sesion_id})",
-            descripcion=f"El cliente pidió hablar con un asesor. Último mensaje: {req.mensaje}",
-            conversacion=conv,
-        )
-        opciones = ["Agendar cita", "Ver catálogo"]
-    elif mejor.tipo_accion == Intencion.TipoAccion.CATALOGO:
+        conv.estado_actual = "asesor_nombre"
+        conv.datos_temporales = {"motivo_inicial": req.mensaje}
+        conv.save()
+        resp = "Claro. Para que un asesor te contacte, ¿cuál es tu nombre completo?"
+        guardar_mensaje(empresa, conv, "bot", resp, intencion=mejor.nombre, confianza=round(mejor_score, 2))
+        return ChatResponse(respuesta=resp, intencion=mejor.nombre, confianza=round(mejor_score, 2))
+
+    if mejor.tipo_accion == Intencion.TipoAccion.CATALOGO:
         opciones = ["Agendar cita", "Hablar con asesor"]
     else:
         opciones = ["Ver catálogo", "Agendar cita", "Hablar con asesor"]

@@ -17,6 +17,18 @@ interface Producto {
   activo: boolean;
   categoria: number | null;
   categoria_nombre?: string;
+  icono?: string;
+}
+
+function iconoProducto(p: Producto): string {
+  if (p.icono && p.icono.trim()) return p.icono;
+  const cat = (p.categoria_nombre || '').toLowerCase();
+  if (cat.includes('odonto') || cat.includes('dental')) return '🦷';
+  if (cat.includes('estet')) return '✨';
+  if (cat.includes('software') || cat.includes('sistema')) return '💻';
+  if (cat.includes('soporte') || cat.includes('manten')) return '🔧';
+  if (cat.includes('psic') || cat.includes('terapia')) return '🧠';
+  return p.tipo === 'servicio' ? '🛠️' : '📦';
 }
 
 export default function CatalogoPage() {
@@ -33,6 +45,7 @@ export default function CatalogoPage() {
     descripcion: '',
     precio: '0',
     categoria: '',
+    icono: '',
   });
 
   const [formCategoria, setFormCategoria] = useState({
@@ -59,6 +72,17 @@ export default function CatalogoPage() {
   useEffect(() => {
     cargar();
   }, []);
+
+  const limpiarFormProducto = () => {
+    setFormProducto({
+      tipo: 'producto',
+      nombre: '',
+      descripcion: '',
+      precio: '0',
+      categoria: '',
+      icono: '',
+    });
+  };
 
   const crearCategoria = async (e: FormEvent) => {
     e.preventDefault();
@@ -87,14 +111,9 @@ export default function CatalogoPage() {
       precio: formProducto.precio || '0',
       categoria: formProducto.categoria ? Number(formProducto.categoria) : null,
       activo: true,
+      icono: formProducto.icono.trim(),
     });
-    setFormProducto({
-      tipo: 'producto',
-      nombre: '',
-      descripcion: '',
-      precio: '0',
-      categoria: '',
-    });
+    limpiarFormProducto();
     setMostrarFormProducto(false);
     cargar();
   };
@@ -109,14 +128,23 @@ export default function CatalogoPage() {
     <div>
       <div className="page-header">
         <h2>Catálogo de Productos y Servicios</h2>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button
             className="btn-secondary"
             onClick={() => setMostrarFormCategoria(!mostrarFormCategoria)}
           >
             {mostrarFormCategoria ? 'Cancelar categoría' : '+ Nueva Categoría'}
           </button>
-          <button onClick={() => setMostrarFormProducto(!mostrarFormProducto)}>
+          <button
+            onClick={() => {
+              if (mostrarFormProducto) {
+                limpiarFormProducto();
+                setMostrarFormProducto(false);
+              } else {
+                setMostrarFormProducto(true);
+              }
+            }}
+          >
             {mostrarFormProducto ? 'Cancelar ítem' : '+ Nuevo Ítem'}
           </button>
         </div>
@@ -156,6 +184,7 @@ export default function CatalogoPage() {
             <option value="producto">Producto</option>
             <option value="servicio">Servicio</option>
           </select>
+
           <input
             placeholder="Nombre *"
             required
@@ -164,6 +193,7 @@ export default function CatalogoPage() {
               setFormProducto({ ...formProducto, nombre: e.target.value })
             }
           />
+
           <input
             placeholder="Descripción"
             value={formProducto.descripcion}
@@ -171,6 +201,16 @@ export default function CatalogoPage() {
               setFormProducto({ ...formProducto, descripcion: e.target.value })
             }
           />
+
+          <input
+            placeholder="Ícono (ej. 🦷, 💻, 🧠) — opcional"
+            maxLength={10}
+            value={formProducto.icono}
+            onChange={(e) =>
+              setFormProducto({ ...formProducto, icono: e.target.value })
+            }
+          />
+
           <input
             placeholder="Precio (S/)"
             type="number"
@@ -180,6 +220,7 @@ export default function CatalogoPage() {
               setFormProducto({ ...formProducto, precio: e.target.value })
             }
           />
+
           <select
             value={formProducto.categoria}
             onChange={(e) =>
@@ -193,6 +234,7 @@ export default function CatalogoPage() {
               </option>
             ))}
           </select>
+
           <button type="submit">Guardar Ítem</button>
         </form>
       )}
@@ -212,7 +254,8 @@ export default function CatalogoPage() {
               <span
                 key={c.id}
                 style={{
-                  background: '#e2e8f0',
+                  background: 'var(--bg-card)',
+                  border: '1px solid var(--border)',
                   padding: '0.35rem 0.7rem',
                   borderRadius: '6px',
                   fontSize: '0.85rem',
@@ -262,7 +305,12 @@ export default function CatalogoPage() {
               <tr key={p.id}>
                 <td>{p.tipo}</td>
                 <td>
-                  <strong>{p.nombre}</strong>
+                  <strong>
+                    <span style={{ marginRight: '.4rem', fontSize: '1.05rem' }}>
+                      {iconoProducto(p)}
+                    </span>
+                    {p.nombre}
+                  </strong>
                   {p.descripcion && (
                     <>
                       <br />

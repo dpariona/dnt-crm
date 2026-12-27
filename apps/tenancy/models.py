@@ -12,6 +12,7 @@ class Empresa(models.Model):
 
     nombre = models.CharField(max_length=200)
     slug = models.SlugField(max_length=100, unique=True, help_text="Identificador corto para subdominios")
+    descripcion = models.TextField(blank=True, help_text="Texto que se muestra en la cabecera de la landing pública")
     ruc = models.CharField(max_length=20, blank=True)
     email_contacto = models.EmailField(blank=True)
     telefono = models.CharField(max_length=30, blank=True)

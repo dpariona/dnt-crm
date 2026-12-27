@@ -100,15 +100,19 @@ export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
           <div className="chat-messages">
             {mensajes.map((m, idx) => (
               <div key={idx} className={`chat-bubble ${m.remitente}`}>
-                {m.contenido.split('\n').map((linea, i) => (
-                  <span key={i}>{linea}<br /></span>
-                ))}
+                <div className="chat-text">
+                  {m.contenido.split('\n').map((linea, i) => (
+                    <span key={i}>{linea}<br /></span>
+                  ))}
+                </div>
+
                 {m.remitente === 'bot' && m.opciones && m.opciones.length > 0 && (
                   <div className="chat-quick-replies">
                     {m.opciones.map((op, j) => (
                       <button
                         key={j}
                         type="button"
+                        className="chat-quick-btn"
                         onClick={() => enviarTexto(op)}
                         disabled={enviando}
                       >

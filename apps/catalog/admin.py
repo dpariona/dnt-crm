@@ -9,6 +9,6 @@ class CategoriaAdmin(admin.ModelAdmin):
 
 @admin.register(Producto)
 class ProductoAdmin(admin.ModelAdmin):
-    list_display = ("nombre", "tipo", "precio", "categoria", "empresa", "activo")
+    list_display = ("icono", "nombre", "tipo", "precio", "categoria", "empresa", "activo")
     list_filter = ("empresa", "tipo", "activo")
     search_fields = ("nombre", "descripcion")
