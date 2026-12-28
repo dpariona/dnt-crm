@@ -38,13 +38,16 @@ export default function ProspectosPage() {
 
   const cargar = async () => {
     setLoading(true);
-    const [resP, resC] = await Promise.all([
-      api.get<Prospecto[]>('/crm/prospectos/'),
-      api.get<Cliente[]>('/crm/clientes/'),
-    ]);
-    setProspectos(resP.data);
-    setClientes(resC.data);
-    setLoading(false);
+    try {
+      const [resP, resC] = await Promise.all([
+        api.get<Prospecto[]>('/crm/prospectos/'),
+        api.get<Cliente[]>('/crm/clientes/'),
+      ]);
+      setProspectos(resP.data);
+      setClientes(resC.data);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -71,6 +74,16 @@ export default function ProspectosPage() {
     cargar();
   };
 
+  const convertirACliente = async (p: Prospecto) => {
+    if (!confirm(`¿Convertir a "${p.nombre}" en cliente?`)) return;
+    try {
+      await api.post(`/crm/prospectos/${p.id}/convertir-a-cliente/`);
+      cargar();
+    } catch {
+      alert('No se pudo convertir a cliente.');
+    }
+  };
+
   const eliminar = async (id: number) => {
     if (!confirm('¿Eliminar este prospecto?')) return;
     await api.delete(`/crm/prospectos/${id}/`);
@@ -90,23 +103,43 @@ export default function ProspectosPage() {
 
       {mostrarForm && (
         <form className="card-form" onSubmit={crear}>
-          <input placeholder="Nombre *" required value={form.nombre}
-            onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
-          <input placeholder="Email" type="email" value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <input placeholder="Teléfono" value={form.telefono}
-            onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
-          <input placeholder="Monto estimado (S/)" type="number" step="0.01" value={form.monto_estimado}
-            onChange={(e) => setForm({ ...form, monto_estimado: e.target.value })} />
-          <select value={form.cliente}
-            onChange={(e) => setForm({ ...form, cliente: e.target.value })}>
+          <input
+            placeholder="Nombre *"
+            required
+            value={form.nombre}
+            onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+          />
+          <input
+            placeholder="Email"
+            type="email"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+          />
+          <input
+            placeholder="Teléfono"
+            value={form.telefono}
+            onChange={(e) => setForm({ ...form, telefono: e.target.value })}
+          />
+          <input
+            placeholder="Monto estimado (S/)"
+            type="number"
+            step="0.01"
+            value={form.monto_estimado}
+            onChange={(e) => setForm({ ...form, monto_estimado: e.target.value })}
+          />
+          <select
+            value={form.cliente}
+            onChange={(e) => setForm({ ...form, cliente: e.target.value })}
+          >
             <option value="">Sin cliente vinculado</option>
             {clientes.map((c) => (
               <option key={c.id} value={c.id}>{c.nombre}</option>
             ))}
           </select>
-          <select value={form.etapa}
-            onChange={(e) => setForm({ ...form, etapa: e.target.value })}>
+          <select
+            value={form.etapa}
+            onChange={(e) => setForm({ ...form, etapa: e.target.value })}
+          >
             {ETAPAS.map((et) => (
               <option key={et.key} value={et.key}>{et.label}</option>
             ))}
@@ -128,6 +161,7 @@ export default function ProspectosPage() {
                   <strong>{p.nombre}</strong>
                   <small>S/ {Number(p.monto_estimado).toFixed(2)}</small>
                   {p.telefono && <small>📞 {p.telefono}</small>}
+
                   <div className="kanban-actions">
                     <select
                       value={p.etapa}
@@ -139,6 +173,18 @@ export default function ProspectosPage() {
                     </select>
                     <button className="btn-danger" onClick={() => eliminar(p.id)}>×</button>
                   </div>
+
+                  {p.cliente ? (
+                    <small style={{ color: '#16a34a', fontWeight: 600 }}>✓ Cliente vinculado</small>
+                  ) : (
+                    <button
+                      className="btn-secondary"
+                      style={{ marginTop: '.35rem', padding: '.35rem', fontSize: '.76rem' }}
+                      onClick={() => convertirACliente(p)}
+                    >
+                      Convertir a cliente
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

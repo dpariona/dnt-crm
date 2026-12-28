@@ -59,7 +59,6 @@ export default function AsistentePage() {
   const [conversaciones, setConversaciones] = useState<Conversacion[]>([]);
   const [tareas, setTareas] = useState<Tarea[]>([]);
 
-  // Formularios
   const [mostrarFormInt, setMostrarFormInt] = useState(false);
   const [editandoIntId, setEditandoIntId] = useState<number | null>(null);
   const [formInt, setFormInt] = useState({
@@ -98,7 +97,6 @@ export default function AsistentePage() {
     cargar();
   }, []);
 
-  // ── Intenciones ────────────────────────────────────────
   const limpiarFormInt = () => {
     setFormInt({
       nombre: '',
@@ -143,7 +141,6 @@ export default function AsistentePage() {
     cargar();
   };
 
-  // ── FAQ ────────────────────────────────────────────────
   const limpiarFormFaq = () => {
     setFormFaq({
       pregunta: '',
@@ -186,9 +183,8 @@ export default function AsistentePage() {
     cargar();
   };
 
-  // ── Tareas ─────────────────────────────────────────────
-  const marcarAtendida = async (id: number) => {
-    await api.patch(`/assistant/tareas/${id}/`, { estado: 'atendida' });
+  const cambiarEstadoTarea = async (id: number, estado: 'pendiente' | 'atendida') => {
+    await api.patch(`/assistant/tareas/${id}/`, { estado });
     cargar();
   };
 
@@ -224,7 +220,6 @@ export default function AsistentePage() {
         </div>
       </div>
 
-      {/* ══════════ INTENCIONES ══════════ */}
       {tab === 'intenciones' && (
         <>
           <div style={{ marginBottom: '1rem' }}>
@@ -309,7 +304,6 @@ export default function AsistentePage() {
         </>
       )}
 
-      {/* ══════════ FAQ ══════════ */}
       {tab === 'faq' && (
         <>
           <div style={{ marginBottom: '1rem' }}>
@@ -385,7 +379,6 @@ export default function AsistentePage() {
         </>
       )}
 
-      {/* ══════════ CONVERSACIONES ══════════ */}
       {tab === 'conversaciones' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {conversaciones.length === 0 ? (
@@ -425,7 +418,6 @@ export default function AsistentePage() {
         </div>
       )}
 
-      {/* ══════════ TAREAS ══════════ */}
       {tab === 'tareas' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
           {tareas.length === 0 ? (
@@ -444,7 +436,7 @@ export default function AsistentePage() {
                 }}
               >
                 <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '.55rem', marginBottom: '.25rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '.55rem', marginBottom: '.25rem', flexWrap: 'wrap' }}>
                     <strong>{t.titulo}</strong>
                     <span
                       style={{
@@ -466,15 +458,24 @@ export default function AsistentePage() {
                     {t.conversacion_sesion ? ` · Sesión ${t.conversacion_sesion}` : ''}
                   </small>
                 </div>
-                {t.estado === 'pendiente' && (
-                  <button
-                    className="btn-secondary"
-                    onClick={() => marcarAtendida(t.id)}
-                    style={{ whiteSpace: 'nowrap' }}
-                  >
-                    Marcar atendida
-                  </button>
-                )}
+
+                <select
+                  value={t.estado}
+                  onChange={(e) => cambiarEstadoTarea(t.id, e.target.value as 'pendiente' | 'atendida')}
+                  style={{
+                    padding: '.45rem .65rem',
+                    borderRadius: '8px',
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg-page)',
+                    color: 'var(--text-main)',
+                    fontWeight: 600,
+                    fontSize: '.82rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <option value="pendiente">Pendiente</option>
+                  <option value="atendida">Atendida</option>
+                </select>
               </div>
             ))
           )}

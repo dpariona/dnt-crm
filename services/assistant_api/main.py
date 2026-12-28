@@ -66,6 +66,10 @@ def normalizar(texto: str) -> str:
     return re.sub(r"\s+", " ", texto)
 
 
+def normalizar_telefono(tel: str) -> str:
+    return re.sub(r"\D", "", tel or "")
+
+
 def calcular_confianza(mensaje_norm: str, palabras: List[str]) -> float:
     if not palabras:
         return 0.0
@@ -136,6 +140,45 @@ def guardar_mensaje(empresa, conv, remitente, contenido, intencion="", confianza
         intencion_detectada=intencion or "",
         confianza=confianza,
     )
+
+
+def obtener_o_crear_prospecto(empresa, nombre, telefono, etapa, monto=0):
+    """Busca por teléfono normalizado en la misma empresa; si no existe, lo crea.
+    No retrocede la etapa si el prospecto ya está más avanzado.
+    """
+    tel_norm = normalizar_telefono(telefono)
+    prospecto = None
+    if tel_norm:
+        for p in Prospecto.all_objects.filter(empresa=empresa).exclude(telefono=""):
+            if normalizar_telefono(p.telefono) == tel_norm:
+                prospecto = p
+                break
+
+    orden = ["nuevo", "contactado", "calificado", "propuesta", "ganado", "perdido"]
+
+    if prospecto:
+        if nombre:
+            prospecto.nombre = nombre
+        if telefono:
+            prospecto.telefono = telefono
+        if etapa in orden and prospecto.etapa in orden:
+            if orden.index(etapa) > orden.index(prospecto.etapa):
+                prospecto.etapa = etapa
+        elif etapa:
+            prospecto.etapa = etapa
+        if monto:
+            prospecto.monto_estimado = monto
+        prospecto.save()
+        return prospecto, False
+
+    prospecto = Prospecto.all_objects.create(
+        empresa=empresa,
+        nombre=nombre or "Contacto Chat",
+        telefono=telefono or "",
+        etapa=etapa,
+        monto_estimado=monto or 0,
+    )
+    return prospecto, True
 
 
 def parsear_fecha(texto: str):
@@ -286,7 +329,7 @@ def chat(req: ChatRequest):
     productos = Producto.objects.filter(activo=True).order_by("nombre")
 
     # ============================================================
-    # COMANDOS UNIVERSALES (botones rápidos)
+    # COMANDOS UNIVERSALES
     # ============================================================
     if mensaje_norm in {"ver catalogo", "catalogo", "precios", "ver servicios"}:
         conv.estado_actual = ""
@@ -358,7 +401,7 @@ def chat(req: ChatRequest):
         return ChatResponse(respuesta=resp, intencion="Agendar cita", confianza=1.0, opciones=opciones)
 
     # ============================================================
-    # FLUJOS GUIADOS (ESTADOS)
+    # FLUJOS GUIADOS
     # ============================================================
     if conv.estado_actual:
         if mensaje_norm in {"cancelar", "salir", "olvidalo", "no gracias"}:
@@ -376,7 +419,7 @@ def chat(req: ChatRequest):
 
         datos: Dict[str, Any] = dict(conv.datos_temporales or {})
 
-        # ── Flujo: solicitar asesor ─────────────────────────────
+        # Flujo asesor
         if conv.estado_actual == "asesor_nombre":
             if len(req.mensaje.strip()) < 2:
                 resp = "Por favor escribe tu nombre completo."
@@ -396,12 +439,11 @@ def chat(req: ChatRequest):
                 return ChatResponse(respuesta=resp, intencion="Teléfono inválido", confianza=0.5)
             datos["telefono"] = req.mensaje.strip()
 
-            Prospecto.all_objects.create(
-                empresa=empresa,
-                nombre=datos.get("nombre", "Contacto Chat"),
-                telefono=datos.get("telefono", ""),
-                etapa=Prospecto.Etapa.CONTACTADO,
-                monto_estimado=0,
+            obtener_o_crear_prospecto(
+                empresa,
+                datos.get("nombre"),
+                datos.get("telefono"),
+                Prospecto.Etapa.CONTACTADO,
             )
             TareaAsistente.all_objects.create(
                 empresa=empresa,
@@ -433,7 +475,7 @@ def chat(req: ChatRequest):
                 opciones=["Ver catálogo", "Agendar cita"],
             )
 
-        # ── Flujo: agendar cita ─────────────────────────────────
+        # Flujo cita
         if conv.estado_actual == "cita_servicio":
             prod = buscar_producto(req.mensaje, productos)
             if not prod:
@@ -543,12 +585,12 @@ def chat(req: ChatRequest):
             if mensaje_norm.startswith(("si", "sí", "confirm", "ok", "de acuerdo", "dale")):
                 inicio = datetime.fromisoformat(datos["inicio_iso"])
                 fin = datetime.fromisoformat(datos["fin_iso"])
-                prospecto = Prospecto.all_objects.create(
-                    empresa=empresa,
-                    nombre=datos.get("nombre", "Contacto Chat"),
-                    telefono=datos.get("telefono", ""),
-                    etapa=Prospecto.Etapa.CALIFICADO,
-                    monto_estimado=datos.get("precio", 0),
+                prospecto, _ = obtener_o_crear_prospecto(
+                    empresa,
+                    datos.get("nombre"),
+                    datos.get("telefono"),
+                    Prospecto.Etapa.CALIFICADO,
+                    datos.get("precio", 0),
                 )
                 Cita.all_objects.create(
                     empresa=empresa,
