@@ -46,7 +46,7 @@ export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
     setEnviando(true);
 
     try {
-      const res = await fetch('/assistant/chat', {
+      const res = await fetch('/api/v1/assistant/chat/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

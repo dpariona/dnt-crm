@@ -47,7 +47,7 @@ export default function LandingPage() {
     if (!slug) return;
     setFiltroCategoria(null);
     setBusqueda('');
-    fetch(`/assistant/landing/${slug}`)
+    fetch(`/api/v1/assistant/landing/${slug}/`)
       .then((r) => {
         if (!r.ok) throw new Error('Empresa no encontrada');
         return r.json();
@@ -87,7 +87,6 @@ export default function LandingPage() {
 
   return (
     <div className="lp-page">
-      {/* Barra superior */}
       <nav className="lp-nav">
         <div className="lp-nav-brand">
           <span className="lp-brand-logo">D</span>
@@ -115,7 +114,6 @@ export default function LandingPage() {
         </div>
       </nav>
 
-      {/* Hero */}
       <header className="lp-hero">
         <div className="lp-hero-inner">
           <span className="lp-eyebrow">— {data.empresa.nombre.toUpperCase()}</span>
@@ -126,7 +124,6 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* Catálogo */}
       <main id="catalogo" className="lp-main">
         <div className="lp-search-row">
           <input
@@ -189,7 +186,6 @@ export default function LandingPage() {
         )}
       </main>
 
-      {/* Footer */}
       <footer id="contacto" className="lp-footer">
         <div className="lp-footer-brand">
           <strong>{data.empresa.nombre}</strong>

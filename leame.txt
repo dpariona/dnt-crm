@@ -46,3 +46,12 @@ URL de la aplicación	dnt.net.pe + /testpython
 Archivo de inicio de la aplicación	version.py
 Punto de entrada de la aplicación	application
 Environment variables	Vacío
+
+
+jr.Ayacucho 857 centro de Lima
+
+entretenimiento y
+dolor al inicio 6 dolores, al final vas lograr esto.
+
+google flow para hacer videos
+skill
