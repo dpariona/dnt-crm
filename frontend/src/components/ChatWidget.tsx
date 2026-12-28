@@ -4,6 +4,7 @@ interface ChatMessage {
   remitente: 'usuario' | 'bot';
   contenido: string;
   opciones?: string[];
+  whatsapp_url?: string;
 }
 
 interface Props {
@@ -62,6 +63,7 @@ export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
           remitente: 'bot',
           contenido: data.respuesta || 'Sin respuesta.',
           opciones: data.opciones || [],
+          whatsapp_url: data.whatsapp_url || undefined,
         },
       ]);
     } catch {
@@ -105,6 +107,20 @@ export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
                     <span key={i}>{linea}<br /></span>
                   ))}
                 </div>
+
+                {m.remitente === 'bot' && m.whatsapp_url && (
+                  <div className="chat-quick-replies">
+                    <a
+                      href={m.whatsapp_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="chat-quick-btn"
+                      style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                    >
+                      📲 Enviar por WhatsApp
+                    </a>
+                  </div>
+                )}
 
                 {m.remitente === 'bot' && m.opciones && m.opciones.length > 0 && (
                   <div className="chat-quick-replies">

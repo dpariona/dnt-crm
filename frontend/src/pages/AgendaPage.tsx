@@ -1,5 +1,6 @@
 import { useEffect, useState, FormEvent } from 'react';
 import api from '../api/client';
+import { useAuth } from '../auth/AuthContext';
 import type { Cliente } from '../types';
 
 interface Cita {
@@ -11,9 +12,14 @@ interface Cita {
   notas: string;
   cliente: number | null;
   cliente_nombre?: string;
+  cliente_telefono?: string;
+  prospecto: number | null;
+  prospecto_nombre?: string;
+  prospecto_telefono?: string;
 }
 
 export default function AgendaPage() {
+  const { empresaActiva } = useAuth();
   const [citas, setCitas] = useState<Cita[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [mostrarForm, setMostrarForm] = useState(false);
@@ -42,7 +48,9 @@ export default function AgendaPage() {
     }
   };
 
-  useEffect(() => { cargar(); }, []);
+  useEffect(() => {
+    cargar();
+  }, []);
 
   const crear = async (e: FormEvent) => {
     e.preventDefault();
@@ -54,7 +62,14 @@ export default function AgendaPage() {
       notas: form.notas,
       cliente: form.cliente ? Number(form.cliente) : null,
     });
-    setForm({ titulo: '', fecha_hora_inicio: '', fecha_hora_fin: '', estado: 'pendiente', notas: '', cliente: '' });
+    setForm({
+      titulo: '',
+      fecha_hora_inicio: '',
+      fecha_hora_fin: '',
+      estado: 'pendiente',
+      notas: '',
+      cliente: '',
+    });
     setMostrarForm(false);
     cargar();
   };
@@ -75,6 +90,24 @@ export default function AgendaPage() {
     return d.toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
   };
 
+  const enviarWhatsApp = (c: Cita) => {
+    const rawTel = c.cliente_telefono || c.prospecto_telefono || '';
+    const digits = rawTel.replace(/\D/g, '');
+    if (!digits) {
+      alert('Esta cita no tiene teléfono vinculado (cliente o prospecto).');
+      return;
+    }
+    const tel = digits.length === 9 && !digits.startsWith('51') ? `51${digits}` : digits;
+    const empresa = empresaActiva?.nombre || 'nuestra empresa';
+    const inicio = new Date(c.fecha_hora_inicio).toLocaleString('es-PE', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
+    const texto = `¡Hola! Confirmamos tu cita en ${empresa} para el ${inicio} (${c.titulo}). ¡Te esperamos!`;
+    const url = `https://wa.me/${tel}?text=${encodeURIComponent(texto)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <div>
       <div className="page-header">
@@ -86,24 +119,47 @@ export default function AgendaPage() {
 
       {mostrarForm && (
         <form className="card-form" onSubmit={crear}>
-          <input placeholder="Título de la cita *" required value={form.titulo}
-            onChange={(e) => setForm({ ...form, titulo: e.target.value })} />
-          <input type="datetime-local" required value={form.fecha_hora_inicio}
-            onChange={(e) => setForm({ ...form, fecha_hora_inicio: e.target.value })} />
-          <input type="datetime-local" required value={form.fecha_hora_fin}
-            onChange={(e) => setForm({ ...form, fecha_hora_fin: e.target.value })} />
-          <select value={form.cliente} onChange={(e) => setForm({ ...form, cliente: e.target.value })}>
+          <input
+            placeholder="Título de la cita *"
+            required
+            value={form.titulo}
+            onChange={(e) => setForm({ ...form, titulo: e.target.value })}
+          />
+          <input
+            type="datetime-local"
+            required
+            value={form.fecha_hora_inicio}
+            onChange={(e) => setForm({ ...form, fecha_hora_inicio: e.target.value })}
+          />
+          <input
+            type="datetime-local"
+            required
+            value={form.fecha_hora_fin}
+            onChange={(e) => setForm({ ...form, fecha_hora_fin: e.target.value })}
+          />
+          <select
+            value={form.cliente}
+            onChange={(e) => setForm({ ...form, cliente: e.target.value })}
+          >
             <option value="">Sin cliente vinculado</option>
-            {clientes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            {clientes.map((c) => (
+              <option key={c.id} value={c.id}>{c.nombre}</option>
+            ))}
           </select>
-          <select value={form.estado} onChange={(e) => setForm({ ...form, estado: e.target.value })}>
+          <select
+            value={form.estado}
+            onChange={(e) => setForm({ ...form, estado: e.target.value })}
+          >
             <option value="pendiente">Pendiente</option>
             <option value="confirmada">Confirmada</option>
             <option value="atendida">Atendida</option>
             <option value="cancelada">Cancelada</option>
           </select>
-          <input placeholder="Notas" value={form.notas}
-            onChange={(e) => setForm({ ...form, notas: e.target.value })} />
+          <input
+            placeholder="Notas"
+            value={form.notas}
+            onChange={(e) => setForm({ ...form, notas: e.target.value })}
+          />
           <button type="submit">Guardar Cita</button>
         </form>
       )}
@@ -119,7 +175,7 @@ export default function AgendaPage() {
               <th>Título</th>
               <th>Inicio</th>
               <th>Fin</th>
-              <th>Cliente</th>
+              <th>Cliente / Prospecto</th>
               <th>Estado</th>
               <th>Acciones</th>
             </tr>
@@ -127,15 +183,37 @@ export default function AgendaPage() {
           <tbody>
             {citas.map((c) => (
               <tr key={c.id}>
-                <td><strong>{c.titulo}</strong><br /><small>{c.notas}</small></td>
+                <td>
+                  <strong>{c.titulo}</strong>
+                  {c.notas && (
+                    <>
+                      <br />
+                      <small>{c.notas}</small>
+                    </>
+                  )}
+                </td>
                 <td>{formatearFecha(c.fecha_hora_inicio)}</td>
                 <td>{formatearFecha(c.fecha_hora_fin)}</td>
-                <td>{c.cliente_nombre || '-'}</td>
+                <td>
+                  {c.cliente_nombre || c.prospecto_nombre || '-'}
+                  {(c.cliente_telefono || c.prospecto_telefono) && (
+                    <>
+                      <br />
+                      <small>📞 {c.cliente_telefono || c.prospecto_telefono}</small>
+                    </>
+                  )}
+                </td>
                 <td>
                   <select
                     value={c.estado}
                     onChange={(e) => cambiarEstado(c.id, e.target.value)}
-                    style={{ padding: '.3rem', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--bg-page)', color: 'var(--text-main)' }}
+                    style={{
+                      padding: '.3rem',
+                      borderRadius: '6px',
+                      border: '1px solid var(--border)',
+                      background: 'var(--bg-page)',
+                      color: 'var(--text-main)',
+                    }}
                   >
                     <option value="pendiente">Pendiente</option>
                     <option value="confirmada">Confirmada</option>
@@ -143,8 +221,29 @@ export default function AgendaPage() {
                     <option value="cancelada">Cancelada</option>
                   </select>
                 </td>
-                <td>
-                  <button className="btn-danger" onClick={() => eliminar(c.id)}>Eliminar</button>
+                <td style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
+                  {c.estado !== 'cancelada' && (
+                    <button
+                      type="button"
+                      onClick={() => enviarWhatsApp(c)}
+                      style={{
+                        background: '#16a34a',
+                        color: 'white',
+                        border: 'none',
+                        padding: '.35rem .7rem',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                        fontSize: '.82rem',
+                        fontWeight: 600,
+                      }}
+                      title="Abrir WhatsApp con mensaje de confirmación"
+                    >
+                      📲 WhatsApp
+                    </button>
+                  )}
+                  <button className="btn-danger" onClick={() => eliminar(c.id)}>
+                    Eliminar
+                  </button>
                 </td>
               </tr>
             ))}

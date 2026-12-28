@@ -5,6 +5,7 @@ import unicodedata
 from pathlib import Path
 from datetime import datetime, timedelta, time as dt_time
 from difflib import SequenceMatcher
+from urllib.parse import quote
 from typing import List, Optional, Dict, Any
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -55,6 +56,7 @@ class ChatResponse(BaseModel):
     confianza: float = 0.0
     derivar_humano: bool = False
     opciones: List[str] = []
+    whatsapp_url: Optional[str] = None
 
 
 def normalizar(texto: str) -> str:
@@ -68,6 +70,16 @@ def normalizar(texto: str) -> str:
 
 def normalizar_telefono(tel: str) -> str:
     return re.sub(r"\D", "", tel or "")
+
+
+def construir_whatsapp_url(telefono: str, mensaje: str) -> Optional[str]:
+    digitos = normalizar_telefono(telefono)
+    if len(digitos) < 6:
+        return None
+    # Si es número peruano de 9 dígitos, agregamos código de país 51
+    if len(digitos) == 9 and not digitos.startswith("51"):
+        digitos = "51" + digitos
+    return f"https://wa.me/{digitos}?text={quote(mensaje)}"
 
 
 def calcular_confianza(mensaje_norm: str, palabras: List[str]) -> float:
@@ -143,9 +155,6 @@ def guardar_mensaje(empresa, conv, remitente, contenido, intencion="", confianza
 
 
 def obtener_o_crear_prospecto(empresa, nombre, telefono, etapa, monto=0):
-    """Busca por teléfono normalizado en la misma empresa; si no existe, lo crea.
-    No retrocede la etapa si el prospecto ya está más avanzado.
-    """
     tel_norm = normalizar_telefono(telefono)
     prospecto = None
     if tel_norm:
@@ -616,14 +625,27 @@ def chat(req: ChatRequest):
                 conv.estado_actual = ""
                 conv.datos_temporales = {}
                 conv.save()
+
                 resp = (
                     f"✅ ¡Cita confirmada, {datos['nombre']}! Te esperamos el "
                     f"{inicio.strftime('%d/%m/%Y')} a las {inicio.strftime('%H:%M')} "
                     f"para {datos['servicio_nombre']}."
                 )
+                wa_texto = (
+                    f"¡Hola {datos['nombre']}! Confirmamos tu cita en {empresa.nombre} "
+                    f"para el {inicio.strftime('%d/%m/%Y')} a las {inicio.strftime('%H:%M')} "
+                    f"para {datos['servicio_nombre']}. ¡Te esperamos!"
+                )
+                whatsapp_url = construir_whatsapp_url(datos.get("telefono", ""), wa_texto)
+
                 guardar_mensaje(empresa, conv, "bot", resp, intencion="Cita confirmada", confianza=1.0)
-                return ChatResponse(respuesta=resp, intencion="Cita confirmada", confianza=1.0,
-                                    opciones=["Ver catálogo", "Hablar con asesor"])
+                return ChatResponse(
+                    respuesta=resp,
+                    intencion="Cita confirmada",
+                    confianza=1.0,
+                    opciones=["Ver catálogo", "Hablar con asesor"],
+                    whatsapp_url=whatsapp_url,
+                )
             else:
                 conv.estado_actual = ""
                 conv.datos_temporales = {}

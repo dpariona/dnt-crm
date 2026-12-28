@@ -38,6 +38,8 @@ class ProspectoSerializer(serializers.ModelSerializer):
 class CitaSerializer(serializers.ModelSerializer):
     cliente_nombre = serializers.CharField(source="cliente.nombre", read_only=True)
     prospecto_nombre = serializers.CharField(source="prospecto.nombre", read_only=True)
+    cliente_telefono = serializers.CharField(source="cliente.telefono", read_only=True)
+    prospecto_telefono = serializers.CharField(source="prospecto.telefono", read_only=True)
 
     class Meta:
         model = Cita
@@ -50,8 +52,10 @@ class CitaSerializer(serializers.ModelSerializer):
             "notas",
             "cliente",
             "cliente_nombre",
+            "cliente_telefono",
             "prospecto",
             "prospecto_nombre",
+            "prospecto_telefono",
             "asignado_a",
             "created_at",
         ]
