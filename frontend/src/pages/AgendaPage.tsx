@@ -85,10 +85,14 @@ export default function AgendaPage() {
     cargar();
   };
 
-  const formatearFecha = (iso: string) => {
-    const d = new Date(iso);
-    return d.toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
-  };
+const formatearFecha = (iso: string) => {
+  const d = new Date(iso);
+  return d.toLocaleString('es-PE', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'America/Lima',
+  });
+};
 
   const enviarWhatsApp = (c: Cita) => {
     const rawTel = c.cliente_telefono || c.prospecto_telefono || '';
@@ -99,10 +103,11 @@ export default function AgendaPage() {
     }
     const tel = digits.length === 9 && !digits.startsWith('51') ? `51${digits}` : digits;
     const empresa = empresaActiva?.nombre || 'nuestra empresa';
-    const inicio = new Date(c.fecha_hora_inicio).toLocaleString('es-PE', {
-      dateStyle: 'short',
-      timeStyle: 'short',
-    });
+  const inicio = new Date(c.fecha_hora_inicio).toLocaleString('es-PE', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'America/Lima',
+  });
     const texto = `¡Hola! Confirmamos tu cita en ${empresa} para el ${inicio} (${c.titulo}). ¡Te esperamos!`;
     const url = `https://wa.me/${tel}?text=${encodeURIComponent(texto)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
