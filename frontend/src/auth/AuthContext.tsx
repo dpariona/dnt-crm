@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, ReactNode } from 'react';
+﻿import { createContext, useContext, useState } from 'react';
+import type { ReactNode } from 'react';
 import api from '../api/client';
 import type { LoginResponse, SwitchEmpresaResponse, Usuario, EmpresaMembresia } from '../types';
 
@@ -99,3 +100,4 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth debe usarse dentro de AuthProvider');
   return ctx;
 }
+

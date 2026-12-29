@@ -1,4 +1,5 @@
-import { useEffect, useState, FormEvent } from 'react';
+﻿import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import api from '../api/client';
 import type { Cliente } from '../types';
 
@@ -75,7 +76,7 @@ export default function ProspectosPage() {
   };
 
   const convertirACliente = async (p: Prospecto) => {
-    if (!confirm(`¿Convertir a "${p.nombre}" en cliente?`)) return;
+    if (!confirm(`Â¿Convertir a "${p.nombre}" en cliente?`)) return;
     try {
       await api.post(`/crm/prospectos/${p.id}/convertir-a-cliente/`);
       cargar();
@@ -85,7 +86,7 @@ export default function ProspectosPage() {
   };
 
   const eliminar = async (id: number) => {
-    if (!confirm('¿Eliminar este prospecto?')) return;
+    if (!confirm('Â¿Eliminar este prospecto?')) return;
     await api.delete(`/crm/prospectos/${id}/`);
     cargar();
   };
@@ -116,7 +117,7 @@ export default function ProspectosPage() {
             onChange={(e) => setForm({ ...form, email: e.target.value })}
           />
           <input
-            placeholder="Teléfono"
+            placeholder="TelÃ©fono"
             value={form.telefono}
             onChange={(e) => setForm({ ...form, telefono: e.target.value })}
           />
@@ -160,7 +161,7 @@ export default function ProspectosPage() {
                 <div key={p.id} className="kanban-card">
                   <strong>{p.nombre}</strong>
                   <small>S/ {Number(p.monto_estimado).toFixed(2)}</small>
-                  {p.telefono && <small>📞 {p.telefono}</small>}
+                  {p.telefono && <small>ðŸ“ž {p.telefono}</small>}
 
                   <div className="kanban-actions">
                     <select
@@ -171,11 +172,11 @@ export default function ProspectosPage() {
                         <option key={et.key} value={et.key}>{et.label}</option>
                       ))}
                     </select>
-                    <button className="btn-danger" onClick={() => eliminar(p.id)}>×</button>
+                    <button className="btn-danger" onClick={() => eliminar(p.id)}>Ã—</button>
                   </div>
 
                   {p.cliente ? (
-                    <small style={{ color: '#16a34a', fontWeight: 600 }}>✓ Cliente vinculado</small>
+                    <small style={{ color: '#16a34a', fontWeight: 600 }}>âœ“ Cliente vinculado</small>
                   ) : (
                     <button
                       className="btn-secondary"
@@ -194,3 +195,4 @@ export default function ProspectosPage() {
     </div>
   );
 }
+

@@ -1,4 +1,5 @@
-import { useEffect, useState, FormEvent } from 'react';
+﻿import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import api from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import type { Cliente } from '../types';
@@ -80,7 +81,7 @@ export default function AgendaPage() {
   };
 
   const eliminar = async (id: number) => {
-    if (!confirm('¿Eliminar esta cita?')) return;
+    if (!confirm('Â¿Eliminar esta cita?')) return;
     await api.delete(`/crm/citas/${id}/`);
     cargar();
   };
@@ -98,7 +99,7 @@ const formatearFecha = (iso: string) => {
     const rawTel = c.cliente_telefono || c.prospecto_telefono || '';
     const digits = rawTel.replace(/\D/g, '');
     if (!digits) {
-      alert('Esta cita no tiene teléfono vinculado (cliente o prospecto).');
+      alert('Esta cita no tiene telÃ©fono vinculado (cliente o prospecto).');
       return;
     }
     const tel = digits.length === 9 && !digits.startsWith('51') ? `51${digits}` : digits;
@@ -108,7 +109,7 @@ const formatearFecha = (iso: string) => {
     timeStyle: 'short',
     timeZone: 'America/Lima',
   });
-    const texto = `¡Hola! Confirmamos tu cita en ${empresa} para el ${inicio} (${c.titulo}). ¡Te esperamos!`;
+    const texto = `Â¡Hola! Confirmamos tu cita en ${empresa} para el ${inicio} (${c.titulo}). Â¡Te esperamos!`;
     const url = `https://wa.me/${tel}?text=${encodeURIComponent(texto)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
   };
@@ -125,7 +126,7 @@ const formatearFecha = (iso: string) => {
       {mostrarForm && (
         <form className="card-form" onSubmit={crear}>
           <input
-            placeholder="Título de la cita *"
+            placeholder="TÃ­tulo de la cita *"
             required
             value={form.titulo}
             onChange={(e) => setForm({ ...form, titulo: e.target.value })}
@@ -177,7 +178,7 @@ const formatearFecha = (iso: string) => {
         <table className="data-table">
           <thead>
             <tr>
-              <th>Título</th>
+              <th>TÃ­tulo</th>
               <th>Inicio</th>
               <th>Fin</th>
               <th>Cliente / Prospecto</th>
@@ -204,7 +205,7 @@ const formatearFecha = (iso: string) => {
                   {(c.cliente_telefono || c.prospecto_telefono) && (
                     <>
                       <br />
-                      <small>📞 {c.cliente_telefono || c.prospecto_telefono}</small>
+                      <small>ðŸ“ž {c.cliente_telefono || c.prospecto_telefono}</small>
                     </>
                   )}
                 </td>
@@ -241,9 +242,9 @@ const formatearFecha = (iso: string) => {
                         fontSize: '.82rem',
                         fontWeight: 600,
                       }}
-                      title="Abrir WhatsApp con mensaje de confirmación"
+                      title="Abrir WhatsApp con mensaje de confirmaciÃ³n"
                     >
-                      📲 WhatsApp
+                      ðŸ“² WhatsApp
                     </button>
                   )}
                   <button className="btn-danger" onClick={() => eliminar(c.id)}>
@@ -258,3 +259,4 @@ const formatearFecha = (iso: string) => {
     </div>
   );
 }
+

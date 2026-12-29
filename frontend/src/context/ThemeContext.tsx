@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+﻿import { createContext, useContext, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 
 type Theme = 'light' | 'dark';
 
@@ -37,3 +38,4 @@ export function useTheme() {
   if (!ctx) throw new Error('useTheme debe usarse dentro de ThemeProvider');
   return ctx;
 }
+

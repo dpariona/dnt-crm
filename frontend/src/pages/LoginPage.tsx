@@ -1,4 +1,5 @@
-import { useState, FormEvent } from 'react';
+﻿import { useState } from 'react';
+import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 
@@ -32,11 +33,11 @@ export default function LoginPage() {
     <div className="auth-container">
       <div className="auth-card">
         <h1>DNT CRM AI</h1>
-        <p className="subtitle">Inicia sesión en tu plataforma</p>
+        <p className="subtitle">Inicia sesiÃ³n en tu plataforma</p>
         <form onSubmit={handleSubmit}>
           <label>Usuario</label>
           <input value={username} onChange={(e) => setUsername(e.target.value)} required />
-          <label>Contraseña</label>
+          <label>ContraseÃ±a</label>
           <input
             type="password"
             value={password}
@@ -52,3 +53,4 @@ export default function LoginPage() {
     </div>
   );
 }
+

@@ -1,4 +1,5 @@
-import { useEffect, useState, FormEvent } from 'react';
+﻿import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import api from '../api/client';
 
 interface Intencion {
@@ -136,7 +137,7 @@ export default function AsistentePage() {
   };
 
   const eliminarInt = async (id: number) => {
-    if (!confirm('¿Eliminar esta intención?')) return;
+    if (!confirm('Â¿Eliminar esta intenciÃ³n?')) return;
     await api.delete(`/assistant/intenciones/${id}/`);
     cargar();
   };
@@ -178,7 +179,7 @@ export default function AsistentePage() {
   };
 
   const eliminarFaq = async (id: number) => {
-    if (!confirm('¿Eliminar esta pregunta frecuente?')) return;
+    if (!confirm('Â¿Eliminar esta pregunta frecuente?')) return;
     await api.delete(`/assistant/faq/${id}/`);
     cargar();
   };
@@ -224,14 +225,14 @@ export default function AsistentePage() {
         <>
           <div style={{ marginBottom: '1rem' }}>
             <button onClick={() => (mostrarFormInt ? limpiarFormInt() : setMostrarFormInt(true))}>
-              {mostrarFormInt ? 'Cancelar' : '+ Nueva Intención'}
+              {mostrarFormInt ? 'Cancelar' : '+ Nueva IntenciÃ³n'}
             </button>
           </div>
 
           {mostrarFormInt && (
             <form className="card-form" onSubmit={guardarInt}>
               <input
-                placeholder="Nombre de la intención *"
+                placeholder="Nombre de la intenciÃ³n *"
                 required
                 value={formInt.nombre}
                 onChange={(e) => setFormInt({ ...formInt, nombre: e.target.value })}
@@ -241,7 +242,7 @@ export default function AsistentePage() {
                 onChange={(e) => setFormInt({ ...formInt, tipo_accion: e.target.value })}
               >
                 <option value="texto">Responder texto</option>
-                <option value="catalogo">Consultar catálogo</option>
+                <option value="catalogo">Consultar catÃ¡logo</option>
                 <option value="derivar_humano">Derivar a humano</option>
                 <option value="capturar_cita">Capturar cita / lead</option>
               </select>
@@ -280,7 +281,7 @@ export default function AsistentePage() {
                 <th>Prioridad</th>
                 <th>Nombre</th>
                 <th>Palabras clave</th>
-                <th>Acción</th>
+                <th>AcciÃ³n</th>
                 <th>Estado</th>
                 <th>Acciones</th>
               </tr>
@@ -315,7 +316,7 @@ export default function AsistentePage() {
           {mostrarFormFaq && (
             <form className="card-form" onSubmit={guardarFaq}>
               <input
-                placeholder="Pregunta (ej. ¿Cuál es su horario?) *"
+                placeholder="Pregunta (ej. Â¿CuÃ¡l es su horario?) *"
                 required
                 value={formFaq.pregunta}
                 onChange={(e) => setFormFaq({ ...formFaq, pregunta: e.target.value })}
@@ -382,12 +383,12 @@ export default function AsistentePage() {
       {tab === 'conversaciones' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {conversaciones.length === 0 ? (
-            <p>No hay conversaciones registradas todavía.</p>
+            <p>No hay conversaciones registradas todavÃ­a.</p>
           ) : (
             conversaciones.map((c) => (
               <div key={c.id} className="card-form" style={{ display: 'block' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '.75rem' }}>
-                  <strong>Sesión: {c.sesion_id} ({c.canal})</strong>
+                  <strong>SesiÃ³n: {c.sesion_id} ({c.canal})</strong>
                   <small>{new Date(c.created_at).toLocaleString()}</small>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem' }}>
@@ -455,7 +456,7 @@ export default function AsistentePage() {
                   <p style={{ fontSize: '.88rem', color: '#475569' }}>{t.descripcion}</p>
                   <small style={{ color: '#94a3b8' }}>
                     {new Date(t.created_at).toLocaleString()}
-                    {t.conversacion_sesion ? ` · Sesión ${t.conversacion_sesion}` : ''}
+                    {t.conversacion_sesion ? ` Â· SesiÃ³n ${t.conversacion_sesion}` : ''}
                   </small>
                 </div>
 
@@ -484,3 +485,4 @@ export default function AsistentePage() {
     </div>
   );
 }
+

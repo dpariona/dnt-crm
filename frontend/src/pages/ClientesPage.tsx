@@ -1,4 +1,5 @@
-import { useEffect, useState, FormEvent } from 'react';
+﻿import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import api from '../api/client';
 import type { Cliente, ClientePayload } from '../types';
 
@@ -28,7 +29,7 @@ export default function ClientesPage() {
   };
 
   const eliminar = async (id: number) => {
-    if (!confirm('¿Eliminar este cliente?')) return;
+    if (!confirm('Â¿Eliminar este cliente?')) return;
     await api.delete(`/crm/clientes/${id}/`);
     cargar();
   };
@@ -50,7 +51,7 @@ export default function ClientesPage() {
             onChange={(e) => setForm({ ...form, documento: e.target.value })} />
           <input placeholder="Email" type="email" value={form.email || ''}
             onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <input placeholder="Teléfono" value={form.telefono || ''}
+          <input placeholder="TelÃ©fono" value={form.telefono || ''}
             onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
           <button type="submit">Guardar</button>
         </form>
@@ -64,7 +65,7 @@ export default function ClientesPage() {
         <table className="data-table">
           <thead>
             <tr>
-              <th>Nombre</th><th>Documento</th><th>Email</th><th>Teléfono</th><th>Estado</th><th>Acciones</th>
+              <th>Nombre</th><th>Documento</th><th>Email</th><th>TelÃ©fono</th><th>Estado</th><th>Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -84,3 +85,4 @@ export default function ClientesPage() {
     </div>
   );
 }
+

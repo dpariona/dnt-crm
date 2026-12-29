@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, FormEvent } from 'react';
+﻿import { useState, useRef, useEffect } from 'react';
+import type { FormEvent } from 'react';
 
 interface ChatMessage {
   remitente: 'usuario' | 'bot';
@@ -17,8 +18,8 @@ export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
   const [mensajes, setMensajes] = useState<ChatMessage[]>([
     {
       remitente: 'bot',
-      contenido: `¡Hola! Soy el asistente virtual de ${empresaNombre}. ¿En qué puedo ayudarte?`,
-      opciones: ['Ver catálogo', 'Agendar cita', 'Hablar con asesor'],
+      contenido: `Â¡Hola! Soy el asistente virtual de ${empresaNombre}. Â¿En quÃ© puedo ayudarte?`,
+      opciones: ['Ver catÃ¡logo', 'Agendar cita', 'Hablar con asesor'],
     },
   ]);
   const [texto, setTexto] = useState('');
@@ -69,7 +70,7 @@ export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
     } catch {
       setMensajes((prev) => [
         ...prev,
-        { remitente: 'bot', contenido: 'Error de conexión con el asistente.' },
+        { remitente: 'bot', contenido: 'Error de conexiÃ³n con el asistente.' },
       ]);
     } finally {
       setEnviando(false);
@@ -85,7 +86,7 @@ export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
     <>
       {!abierto && (
         <button className="chat-fab" onClick={() => setAbierto(true)}>
-          💬 ¿Consultas?
+          ðŸ’¬ Â¿Consultas?
         </button>
       )}
 
@@ -96,7 +97,7 @@ export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
               <strong>Asistente virtual</strong>
               <small>{empresaNombre}</small>
             </div>
-            <button className="chat-close" onClick={() => setAbierto(false)}>×</button>
+            <button className="chat-close" onClick={() => setAbierto(false)}>Ã—</button>
           </div>
 
           <div className="chat-messages">
@@ -117,7 +118,7 @@ export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
                       className="chat-quick-btn"
                       style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
                     >
-                      📲 Enviar por WhatsApp
+                      ðŸ“² Enviar por WhatsApp
                     </a>
                   </div>
                 )}
@@ -158,3 +159,4 @@ export default function ChatWidget({ empresaSlug, empresaNombre }: Props) {
     </>
   );
 }
+
